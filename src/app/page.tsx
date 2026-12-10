@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import Link from "next/link";
 import { 
   BarChart, 
   Bar, 
@@ -18,7 +19,8 @@ import {
   Calendar,
   Layers,
   ChevronDown,
-  X
+  X,
+  ArrowUpRight
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 
@@ -52,6 +54,26 @@ export default function Dashboard() {
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
   const [showFilter, setShowFilter] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      if (showFilter && filterRef.current && !filterRef.current.contains(event.target as Node)) {
+        setShowFilter(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && showFilter) {
+        setShowFilter(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showFilter]);
 
   // 🔥 NEW: Dynamic Years Generation
   const availableYears = useMemo(() => {
@@ -97,7 +119,51 @@ export default function Dashboard() {
       </div>
     );
   }
-  if (isLoading || !stats) return <div className="p-8 opacity-50">{language === "ID" ? "Memuat beranda..." : "Initializing dashboard..."}</div>;
+  if (isLoading || !stats) {
+    return (
+      <div className="flex flex-col gap-8 pb-10 animate-pulse">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+          <div className="flex flex-col gap-3">
+            <div className="h-9 w-56 rounded-xl bg-muted/70" />
+            <div className="h-4 w-80 max-w-full rounded-lg bg-muted/50" />
+          </div>
+          <div className="h-11 w-40 rounded-2xl bg-muted/60" />
+        </header>
+
+        <div className="dashboard-grid">
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className="glass-card metric-card flex flex-col gap-4">
+              <div className="flex justify-between items-center">
+                <div className="h-3 w-24 rounded bg-muted/70" />
+                <div className="h-5 w-5 rounded-md bg-muted/60" />
+              </div>
+              <div className="h-9 w-20 rounded-lg bg-muted/80" />
+              <div className="h-2 w-full rounded-full bg-muted/50 mt-1" />
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="glass-card p-8 h-[390px] flex flex-col gap-6">
+            <div className="h-6 w-48 rounded-lg bg-muted/70" />
+            <div className="flex-1 rounded-2xl bg-muted/40" />
+          </div>
+          <div className="glass-card p-8 h-[390px] flex flex-col gap-5">
+            <div className="h-6 w-52 rounded-lg bg-muted/70" />
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="flex flex-col gap-2">
+                <div className="flex justify-between">
+                  <div className="h-4 w-28 rounded bg-muted/60" />
+                  <div className="h-3 w-20 rounded bg-muted/50" />
+                </div>
+                <div className="h-2 w-full rounded-full bg-muted/50" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const COLORS = ["#00BFA5", "#FFAB00", "#FF5252", "#7C4DFF"];
   const monthNamesID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -111,10 +177,11 @@ export default function Dashboard() {
           <h1 className="text-4xl font-extrabold tracking-tight">{t.dashboard.title}</h1>
           <p className="text-muted-foreground font-medium">{t.dashboard.subtitle}</p>
         </div>
-        <div className="relative">
+        <div ref={filterRef} className="relative">
           <button 
+            type="button"
             onClick={() => setShowFilter(!showFilter)}
-            className="glass-card px-6 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-white/10 transition-colors shadow-lg"
+            className="glass-card px-6 py-3 flex items-center gap-3 text-sm font-semibold hover:bg-muted/70 transition-colors shadow-lg cursor-pointer"
           >
             <Calendar size={16} className="text-accent" />
             {selectedMonth === "all" ? selectedYear : `${monthNames[Number(selectedMonth)-1]} ${selectedYear}`}
@@ -122,10 +189,17 @@ export default function Dashboard() {
           </button>
 
           {showFilter && (
-            <div className="absolute right-0 mt-3 w-64 glass-card p-6 z-100 shadow-2xl animate-in fade-in slide-in-from-top-2 border-accent/20">
+            <div className="absolute right-0 mt-3 w-64 glass-card bg-card/95! p-6 z-100 shadow-2xl animate-in fade-in slide-in-from-top-2 border-accent/20">
               <div className="flex justify-between items-center mb-6">
-                <span className="text-xs font-black uppercase tracking-widest opacity-50">Filter Periode</span>
-                <button onClick={() => setShowFilter(false)} className="p-1 hover:bg-white/10 rounded-lg transition-colors"><X size={16}/></button>
+                <span className="text-xs font-black uppercase tracking-widest text-muted-foreground">Filter Periode</span>
+                <button
+                  type="button"
+                  onClick={() => setShowFilter(false)}
+                  aria-label={language === "ID" ? "Tutup filter periode" : "Close period filter"}
+                  className="p-1.5 hover:bg-muted/80 rounded-lg transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X size={16}/>
+                </button>
               </div>
               <div className="flex flex-col gap-6">
                 <div className="flex flex-col gap-2 text-left">
@@ -162,7 +236,7 @@ export default function Dashboard() {
       </header>
 
       <div className="dashboard-grid">
-        <div className="glass-card metric-card group hover:border-accent transition-all duration-300">
+        <Link href="/records" className="glass-card metric-card group hover:border-accent hover:-translate-y-0.5 transition-all duration-300 cursor-pointer">
           <div className="flex justify-between items-start">
             <span className="metric-label">{t.dashboard.total_data}</span>
             <Layers className="text-muted-foreground group-hover:text-accent transition-colors underline decoration-accent/30 underline-offset-4" size={20} />
@@ -171,9 +245,9 @@ export default function Dashboard() {
           <div className="h-1 bg-muted rounded-full overflow-hidden mt-2">
             <div className="h-full bg-accent w-full opacity-20"></div>
           </div>
-        </div>
+        </Link>
 
-        <div className="glass-card metric-card group hover:border-emerald-500 transition-all duration-300">
+        <Link href="/records?status=DONE" className="glass-card metric-card group hover:border-emerald-500 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer">
           <div className="flex justify-between items-start">
             <span className="metric-label">{t.dashboard.progress}</span>
             <ClipboardCheck className="text-muted-foreground group-hover:text-emerald-500 transition-colors" size={20} />
@@ -187,25 +261,31 @@ export default function Dashboard() {
               style={{ width: `${stats.total > 0 ? (stats.completed / stats.total) * 100 : 0}%` }}
             ></div>
           </div>
-        </div>
+        </Link>
 
-        <div className="glass-card metric-card group hover:border-amber-500 transition-all duration-300 border-l-4 border-l-amber-500/10">
+        <Link href="/records?status=ISSUES" className="glass-card metric-card group hover:border-amber-500 hover:-translate-y-0.5 transition-all duration-300 border-l-4 border-l-amber-500/20 cursor-pointer">
           <div className="flex justify-between items-start">
             <span className="metric-label">{language === "ID" ? "Dalam Kendala" : "Flagged Issues"}</span>
             <AlertCircle className="text-muted-foreground group-hover:text-amber-500 transition-colors" size={20} />
           </div>
           <span className="metric-value text-amber-500 tracking-tighter">{stats.issues.toLocaleString()}</span>
-          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-2 opacity-60 italic">{language === "ID" ? "Memerlukan tindak lanjut" : "Requires follow-up"}</span>
-        </div>
+          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-2 opacity-75 inline-flex items-center gap-1 group-hover:text-amber-500 transition-colors">
+            {language === "ID" ? "Memerlukan tindak lanjut" : "Requires follow-up"}
+            <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+          </span>
+        </Link>
 
-        <div className="glass-card metric-card group hover:border-rose-500 transition-all duration-300 border-l-4 border-l-rose-500/10">
+        <Link href="/records?assignee=unassigned" className="glass-card metric-card group hover:border-rose-500 hover:-translate-y-0.5 transition-all duration-300 border-l-4 border-l-rose-500/20 cursor-pointer">
           <div className="flex justify-between items-start">
             <span className="metric-label">{t.dashboard.unassigned}</span>
             <X className="text-muted-foreground group-hover:text-rose-500 transition-colors" size={20} />
           </div>
           <span className="metric-value text-rose-500 tracking-tighter">{stats.unassigned.toLocaleString()}</span>
-          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-2 opacity-60 italic">{t.dashboard.unassigned_hint}</span>
-        </div>
+          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-2 opacity-75 inline-flex items-center gap-1 group-hover:text-rose-500 transition-colors">
+            {t.dashboard.unassigned_hint}
+            <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+          </span>
+        </Link>
 
         <div className="glass-card metric-card group hover:border-accent transition-all duration-300">
           <div className="flex justify-between items-start">
@@ -283,7 +363,7 @@ export default function Dashboard() {
       </div>
 
       <section className="glass-card overflow-hidden">
-        <div className="p-8 border-b border-white/5 flex items-center justify-between">
+        <div className="p-8 border-b border-border/60 flex items-center justify-between">
           <h2 className="text-xl font-bold tracking-tight">{t.dashboard.task_load}</h2>
           <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-50 italic">
             <AlertCircle size={14} /> Update Real-time
@@ -300,7 +380,7 @@ export default function Dashboard() {
             </thead>
             <tbody>
               {stats.colleagueStats.map((col) => (
-                <tr key={col.name} className="hover:bg-white/5 transition-colors group">
+                <tr key={col.name} className="hover:bg-muted/40 transition-colors group">
                   <td className="p-6"><span className="font-bold text-lg decoration-accent/30 group-hover:underline underline-offset-4">{col.name}</span></td>
                   <td className="p-6">
                     <div className="flex items-center gap-6 max-w-sm mx-auto">
