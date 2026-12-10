@@ -72,7 +72,7 @@ echo "Building $IMAGE_NAME:$RELEASE_TAG..."
 compose "$RELEASE_TAG" build "$SERVICE"
 
 echo "Applying Prisma migrations..."
-compose "$RELEASE_TAG" run --rm --no-deps "$SERVICE" npx prisma migrate deploy
+compose "$RELEASE_TAG" run --rm --no-deps "$SERVICE" prisma migrate deploy
 
 echo "Starting release..."
 compose "$RELEASE_TAG" up -d --no-build --remove-orphans
