@@ -199,8 +199,24 @@ function RecordsPageContent() {
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (showImportOptions) setShowImportOptions(false);
-      if (showExportOptions) setShowExportOptions(false);
+      if (showImportOptions) {
+        setShowImportOptions(false);
+        return;
+      }
+      if (showExportOptions) {
+        setShowExportOptions(false);
+        return;
+      }
+      const hasOpenModal =
+        isUpdateModalOpen ||
+        isDetailModalOpen ||
+        isPph21EditorOpen ||
+        isMonitoringImportOpen ||
+        isPayrollImportOpen ||
+        isPph21ExcelPickerOpen;
+      if (!hasOpenModal && selectedIds.size > 0) {
+        setSelectedIds(new Set());
+      }
     };
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
@@ -208,7 +224,17 @@ function RecordsPageContent() {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [showImportOptions, showExportOptions]);
+  }, [
+    showImportOptions,
+    showExportOptions,
+    isUpdateModalOpen,
+    isDetailModalOpen,
+    isPph21EditorOpen,
+    isMonitoringImportOpen,
+    isPayrollImportOpen,
+    isPph21ExcelPickerOpen,
+    selectedIds.size,
+  ]);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const pph21RowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const pph21ImportInputRef = useRef<HTMLInputElement | null>(null);
@@ -1716,19 +1742,19 @@ function RecordsPageContent() {
 
       {/* Floating Bulk Action Bar */}
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-200 animate-in slide-in-from-bottom-8 duration-300 w-[92%] md:w-auto">
-           <div className="bg-slate-900 shadow-2xl px-6 md:px-12 py-3 md:py-4 rounded-3xl md:rounded-full border border-white/10 flex flex-col md:flex-row items-center gap-4 md:gap-8 min-w-[280px]">
-              <div className="flex items-center gap-4 md:gap-10">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-200 animate-in slide-in-from-bottom-8 duration-300 w-[min(94vw,max-content)] max-w-full">
+           <div className="bg-slate-900 shadow-2xl px-5 md:px-8 py-3 md:py-3.5 rounded-3xl md:rounded-full border border-white/10 flex items-center justify-between gap-4 md:gap-6">
+              <div className="flex flex-wrap items-center justify-center gap-3 md:gap-5">
                 <div className="flex flex-col items-center">
                   <span className="text-lg md:text-[20px] font-black text-white tabular-nums leading-none mb-1">{selectedIds.size}</span>
                   <span className="text-[8px] md:text-[10px] uppercase font-bold tracking-widest text-white/50">{language === "ID" ? "TERPILIH" : "SELECTED"}</span>
                 </div>
-                <div className="h-6 md:h-8 w-px bg-white/10" />
-                <div className="flex items-center gap-3">
-                   <span className="text-[10px] md:text-xs font-bold text-white/40 uppercase tracking-widest hidden sm:inline">{language === "ID" ? "Tugaskan ke" : "Assign to"}</span>
+                <div className="h-6 md:h-8 w-px bg-white/10 hidden sm:block" />
+                <div className="flex items-center gap-2.5">
+                   <span className="text-[10px] md:text-xs font-bold text-white/50 uppercase tracking-widest hidden lg:inline">{language === "ID" ? "Tugaskan ke" : "Assign to"}</span>
                    <div className="relative">
                       <select 
-                        className="bg-white/5 hover:bg-white/10 text-white text-[11px] md:text-xs font-bold py-2 md:py-2.5 px-8 md:px-10 rounded-full border border-white/10 outline-none cursor-pointer appearance-none transition-all"
+                        className="bg-white/5 hover:bg-white/10 text-white text-[11px] md:text-xs font-bold py-2 md:py-2.5 pl-8 md:pl-9 pr-8 rounded-full border border-white/10 outline-none cursor-pointer appearance-none transition-all"
                         value=""
                         onChange={(e) => handleBulkAssign(e.target.value ? Number(e.target.value) : 0)}
                       >
@@ -1736,32 +1762,40 @@ function RecordsPageContent() {
                         <option value="0" className="text-slate-900">{t.worksheet.unassigned}</option>
                         {colleagues.map((col: Colleague) => (<option key={col.id} value={col.id} className="text-slate-900">{col.name}</option>))}
                       </select>
-                      <User className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" size={14} />
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40" size={14} />
+                      <User className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" size={14} />
+                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" size={14} />
                    </div>
                 </div>
                 <button
                   type="button"
                   onClick={exportSelectedPph21Xml}
                   disabled={selectedPph21Ids.length === 0 || isPph21XmlExporting || isLoading}
-                  className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2.5 text-[11px] md:text-xs font-bold text-emerald-300 transition-all hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-4 py-2 md:py-2.5 text-[11px] md:text-xs font-bold text-emerald-300 transition-all hover:bg-emerald-400/15 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   title={selectedPph21Ids.length > 0 ? "Export XML PPh 21 untuk record terpilih" : "Pilih minimal satu SP2D PPh 21"}
                 >
                   {isPph21XmlExporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                  Export XML {selectedPph21Ids.length > 0 ? `(${selectedPph21Ids.length})` : ""}
+                  XML PPh 21 {selectedPph21Ids.length > 0 ? `(${selectedPph21Ids.length})` : ""}
                 </button>
                 <button
                   type="button"
                   onClick={exportSelectedBpuXml}
                   disabled={selectedBpuIds.length === 0 || isBpuXmlExporting || isLoading}
-                  className="inline-flex items-center gap-2 rounded-full border border-sky-400/20 bg-sky-400/10 px-4 py-2.5 text-[11px] md:text-xs font-bold text-sky-300 transition-all hover:bg-sky-400/15 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-full border border-sky-400/20 bg-sky-400/10 px-4 py-2 md:py-2.5 text-[11px] md:text-xs font-bold text-sky-300 transition-all hover:bg-sky-400/15 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   title={selectedBpuIds.length > 0 ? "Export XML BPU (PPh 22/23/4(2)) untuk record terpilih" : "Pilih minimal satu SP2D PPh 22, 23, atau 4(2)"}
                 >
                   {isBpuXmlExporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                  Export XML BPU {selectedBpuIds.length > 0 ? `(${selectedBpuIds.length})` : ""}
+                  XML BPU {selectedBpuIds.length > 0 ? `(${selectedBpuIds.length})` : ""}
                 </button>
               </div>
-              <button onClick={() => setSelectedIds(new Set())} className="text-white/40 hover:text-rose-400 p-2 transition-colors"><X size={20} /></button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                aria-label={language === "ID" ? "Batalkan pilihan (Esc)" : "Clear selection (Esc)"}
+                title={language === "ID" ? "Batalkan pilihan (Esc)" : "Clear selection (Esc)"}
+                className="text-white/50 hover:text-rose-400 p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
            </div>
         </div>
       )}
@@ -2670,13 +2704,18 @@ function RecordsPageContent() {
         )}
       </div>
       {bpuExportError && (
-        <div className="fixed bottom-6 right-6 z-120 max-w-md rounded-2xl border border-rose-500/30 bg-slate-950/95 p-4 text-sm text-rose-300 shadow-2xl flex items-start gap-3">
-          <AlertCircle size={18} className="shrink-0 mt-0.5 text-rose-400" />
+        <div className="fixed bottom-6 right-6 z-120 max-w-md rounded-2xl border border-rose-500/35 bg-card/95 backdrop-blur-md p-4 text-sm text-foreground shadow-2xl flex items-start gap-3">
+          <AlertCircle size={18} className="shrink-0 mt-0.5 text-rose-500" />
           <div className="flex-1">
-            <div className="font-bold text-rose-200">Ekspor XML BPU Gagal</div>
-            <div className="text-xs mt-1 leading-relaxed">{bpuExportError}</div>
+            <div className="font-bold text-rose-600 dark:text-rose-400">Ekspor XML BPU Gagal</div>
+            <div className="text-xs mt-1 leading-relaxed text-muted-foreground">{bpuExportError}</div>
           </div>
-          <button type="button" onClick={() => setBpuExportError("")} className="text-white/40 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setBpuExportError("")}
+            aria-label={language === "ID" ? "Tutup pesan error" : "Close error message"}
+            className="text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-muted/70 transition-colors cursor-pointer"
+          >
             <X size={16} />
           </button>
         </div>
