@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { 
@@ -72,6 +72,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const unreadCount = notifications.filter(n => !n.isRead).length;
+  const desktopNotifRef = useRef<HTMLDivElement>(null);
+  const mobileNotifRef = useRef<HTMLDivElement>(null);
 
   const MODAL_VERSION = "1.6.0";
 
@@ -290,6 +292,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!showNotifications) return;
+      const target = event.target as Node;
+      const insideDesktop = desktopNotifRef.current?.contains(target);
+      const insideMobile = mobileNotifRef.current?.contains(target);
+      if (!insideDesktop && !insideMobile) {
+        setShowNotifications(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (showNotifications) setShowNotifications(false);
+      if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+      if (showAnnouncement) setShowAnnouncement(false);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showNotifications, isMobileMenuOpen, showAnnouncement]);
+
+  useEffect(() => {
     const protectedRoutes = ["/colleagues", "/admin", "/logs"];
     if (mounted && currentUser?.role === "USER" && protectedRoutes.includes(pathname)) {
       router.push("/");
@@ -300,25 +328,130 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return <MigrationLandingPage />;
   }
 
-  const filteredNavItems = [
-    { href: "/", label: t.nav.beranda, icon: LayoutDashboard, minRole: "USER" },
-    { href: "/records", label: t.nav.lembar_kerja, icon: FileSpreadsheet, minRole: "USER" },
-    { href: "/master-penerima-pph21", label: t.nav.master_penerima_pph21, icon: ReceiptText, minRole: "USER" },
-    { href: "/master-rekanan-bpu", label: language === "ID" ? "Master Rekanan BPU" : "BPU Vendors", icon: Building2, minRole: "USER" },
-    { href: "/reconciliation", label: t.nav.rekonsiliasi_spt, icon: Scale, minRole: "USER" },
-    { href: "/colleagues", label: t.nav.daftar_rekan, icon: Users, minRole: "ADMIN" },
-    { href: "/logs", label: t.nav.log_aktivitas, icon: History, minRole: "ADMIN" },
-    { href: "/admin/archive", label: t.nav.arsip, icon: Archive, minRole: "ARCHIVIST" },
-    { href: "/api-docs", label: t.nav.dokumentasi_api, icon: FileText },
-    { href: "/admin", label: t.nav.panel_admin, icon: Settings, minRole: "ADMIN" },
-    { href: "/admin/storage", label: t.nav.storage_minio, icon: Database, minRole: "ADMIN" },
-    { href: "/settings", label: t.nav.pengaturan, icon: Settings2, minRole: "USER" },
-  ].filter(item => {
+  type NavSection = "operational" | "master" | "admin";
+  type NavItem = {
+    href: string;
+    label: string;
+    icon: typeof LayoutDashboard;
+    minRole?: "USER" | "ADMIN" | "ARCHIVIST";
+    section: NavSection;
+  };
+
+  const allNavItems: NavItem[] = [
+    { href: "/", label: t.nav.beranda, icon: LayoutDashboard, minRole: "USER", section: "operational" },
+    { href: "/records", label: t.nav.lembar_kerja, icon: FileSpreadsheet, minRole: "USER", section: "operational" },
+    { href: "/reconciliation", label: t.nav.rekonsiliasi_spt, icon: Scale, minRole: "USER", section: "operational" },
+    { href: "/admin/archive", label: t.nav.arsip, icon: Archive, minRole: "ARCHIVIST", section: "operational" },
+    { href: "/master-penerima-pph21", label: t.nav.master_penerima_pph21, icon: ReceiptText, minRole: "USER", section: "master" },
+    { href: "/master-rekanan-bpu", label: language === "ID" ? "Master Rekanan BPU" : "BPU Vendors", icon: Building2, minRole: "USER", section: "master" },
+    { href: "/colleagues", label: t.nav.daftar_rekan, icon: Users, minRole: "ADMIN", section: "admin" },
+    { href: "/logs", label: t.nav.log_aktivitas, icon: History, minRole: "ADMIN", section: "admin" },
+    { href: "/admin", label: t.nav.panel_admin, icon: Settings, minRole: "ADMIN", section: "admin" },
+    { href: "/admin/storage", label: t.nav.storage_minio, icon: Database, minRole: "ADMIN", section: "admin" },
+    { href: "/api-docs", label: t.nav.dokumentasi_api, icon: FileText, section: "admin" },
+    { href: "/settings", label: t.nav.pengaturan, icon: Settings2, minRole: "USER", section: "admin" },
+  ];
+
+  const filteredNavItems = allNavItems.filter(item => {
     if (item.minRole === "ADMIN") return isAdminRole(currentUser?.role);
     if (item.minRole === "ARCHIVIST") return canAccessArchive(currentUser?.role);
     if (item.minRole === "USER") return currentUser !== null;
     return true;
   });
+
+  const allNavSections: Array<{ key: NavSection; title: string; items: NavItem[] }> = [
+    {
+      key: "operational",
+      title: language === "ID" ? "Operasional" : "Operations",
+      items: filteredNavItems.filter(item => item.section === "operational"),
+    },
+    {
+      key: "master",
+      title: language === "ID" ? "Master Data" : "Master Data",
+      items: filteredNavItems.filter(item => item.section === "master"),
+    },
+    {
+      key: "admin",
+      title: language === "ID" ? "Sistem & Admin" : "System & Admin",
+      items: filteredNavItems.filter(item => item.section === "admin"),
+    },
+  ];
+
+  const navSections = allNavSections.filter(section => section.items.length > 0);
+
+  const renderNotificationPanel = () => (
+    <div className="absolute right-0 mt-3 w-[min(24rem,calc(100vw-2rem))] glass-card bg-card/95! p-5 z-200 shadow-2xl animate-in fade-in slide-in-from-top-4 border border-border flex flex-col gap-4 max-h-[80vh]">
+      <div className="flex justify-between items-center bg-accent/8 p-2 rounded-2xl border border-accent/15">
+        <div className="flex items-center gap-3 px-2">
+          <div className="p-2 bg-accent/15 text-accent rounded-xl"><Bell size={18} /></div>
+          <h3 className="font-black text-xs uppercase tracking-widest text-foreground">
+            {language === "ID" ? "Notifikasi" : "Notifications"}
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowNotifications(false)}
+          aria-label={language === "ID" ? "Tutup notifikasi" : "Close notifications"}
+          className="p-2 hover:bg-muted/80 rounded-xl transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar flex flex-col gap-2.5 min-h-[100px] max-h-[400px]">
+        {notifications.length === 0 ? (
+          <div className="py-16 flex flex-col items-center justify-center text-muted-foreground gap-3 opacity-60">
+            <CheckCircle2 size={36} />
+            <p className="text-[10px] font-black uppercase tracking-widest">
+              {language === "ID" ? "Tidak ada notifikasi" : "No Notifications"}
+            </p>
+          </div>
+        ) : (
+          notifications.map(n => (
+            <button
+              type="button"
+              key={n.id}
+              className={`w-full p-3.5 rounded-2xl border transition-all text-left flex gap-3.5 cursor-pointer ${
+                n.isRead
+                  ? "bg-muted/40 border-border/60 opacity-75 hover:opacity-100"
+                  : "bg-accent/8 border-accent/25 hover:bg-accent/12 hover:-translate-y-0.5"
+              }`}
+              onClick={() => markAsRead(n.id)}
+            >
+              <div className={`p-2 rounded-xl mt-0.5 shrink-0 ${n.type === "WARNING" ? "bg-amber-500/15 text-amber-600 dark:text-amber-400" : "bg-accent/15 text-accent"}`}>
+                {n.type === "WARNING" ? <AlertCircle size={16} /> : <Info size={16} />}
+              </div>
+              <div className="flex flex-col gap-1 flex-1 min-w-0">
+                <div className="flex justify-between items-start gap-2">
+                  <span className="text-xs font-black tracking-tight leading-snug text-foreground uppercase">{n.title}</span>
+                  <span className="text-[10px] font-bold text-muted-foreground whitespace-nowrap">
+                    {new Date(n.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground line-clamp-3">{n.message}</p>
+                {!n.isRead && (
+                  <span className="text-[10px] font-black uppercase tracking-widest text-accent mt-0.5">
+                    {language === "ID" ? "Tandai dibaca" : "Mark as read"}
+                  </span>
+                )}
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+
+      {unreadCount > 0 && (
+        <button
+          type="button"
+          onClick={() => markAsRead(undefined, true)}
+          className="premium-button py-3 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 group shadow-xl"
+        >
+          <Check size={16} className="group-hover:scale-110 transition-transform" />
+          {language === "ID" ? "Baca Semua" : "Read All"}
+        </button>
+      )}
+    </div>
+  );
 
   if (pathname === "/login") return <><MigrationNotice />{children}</>;
 
@@ -342,20 +475,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
         
         <div className="flex items-center gap-2">
-           <button 
-             onClick={() => setShowNotifications(!showNotifications)}
-             className="p-3 bg-muted/70 text-foreground rounded-2xl relative border border-border/60"
-           >
-              <Bell size={20} />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-background animate-bounce shadow-lg">
-                  {unreadCount}
-                </span>
-              )}
-           </button>
-           <button 
+           <div ref={mobileNotifRef} className="relative">
+             <button
+               type="button"
+               onClick={() => setShowNotifications(!showNotifications)}
+               aria-label={language === "ID" ? "Notifikasi" : "Notifications"}
+               className="p-3 bg-muted/70 text-foreground rounded-2xl relative border border-border/60 cursor-pointer"
+             >
+                <Bell size={20} />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-background animate-bounce shadow-lg">
+                    {unreadCount}
+                  </span>
+                )}
+             </button>
+             {showNotifications && renderNotificationPanel()}
+           </div>
+           <button
+             type="button"
              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-             className="p-3 bg-accent text-accent-foreground rounded-2xl shadow-lg active:scale-95 transition-all"
+             aria-label={isMobileMenuOpen ? (language === "ID" ? "Tutup menu" : "Close menu") : (language === "ID" ? "Buka menu" : "Open menu")}
+             className="p-3 bg-accent text-accent-foreground rounded-2xl shadow-lg active:scale-95 transition-all cursor-pointer"
            >
              {isMobileMenuOpen ? <X size={20} /> : <PanelLeftOpen size={20} />}
            </button>
@@ -369,10 +509,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* 🔥 NEW: Global Header Toolbar (Only for Desktop) */}
       <div className="hidden lg:flex fixed top-4 right-4 z-100 items-center gap-4">
-          <div className="relative">
-             <button 
+          <div ref={desktopNotifRef} className="relative">
+             <button
+               type="button"
                onClick={() => setShowNotifications(!showNotifications)}
-               className={`p-3 glass-card rounded-2xl relative transition-all hover:scale-105 active:scale-95 overflow-visible! ${showNotifications ? "bg-accent/20 border-accent/40" : "hover:bg-white/10"}`}
+               aria-label={language === "ID" ? "Notifikasi" : "Notifications"}
+               className={`p-3 glass-card rounded-2xl relative transition-all hover:scale-105 active:scale-95 overflow-visible! cursor-pointer ${showNotifications ? "bg-accent/15 border-accent/40 text-accent" : "hover:bg-muted/80"}`}
              >
                 <Bell size={20} className={unreadCount > 0 ? "animate-swing origin-top" : ""} />
                 {unreadCount > 0 && (
@@ -382,60 +524,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 )}
              </button>
 
-             {showNotifications && (
-               <div className="absolute right-0 mt-4 w-96 glass-card p-6 z-200 shadow-2xl animate-in fade-in slide-in-from-top-4 border-accent/20 max-h-[80vh] flex flex-col gap-6">
-                  <div className="flex justify-between items-center bg-accent/5 p-2 rounded-2xl border border-accent/10">
-                     <div className="flex items-center gap-3 px-2">
-                        <div className="p-2 bg-accent/10 text-accent rounded-xl"><Bell size={20} /></div>
-                        <h3 className="font-black text-sm uppercase tracking-widest">{language === "ID" ? "Notifikasi" : "Notifications"}</h3>
-                     </div>
-                     <button onClick={() => setShowNotifications(false)} className="p-2 hover:bg-white/10 rounded-xl transition-all text-white/40 hover:text-white"><X size={20}/></button>
-                  </div>
-                  
-                  <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar flex flex-col gap-3 min-h-[100px] max-h-[400px]">
-                     {notifications.length === 0 ? (
-                       <div className="py-20 flex flex-col items-center justify-center text-muted-foreground gap-3 opacity-50">
-                          <CheckCircle2 size={40} />
-                          <p className="text-[10px] font-black uppercase tracking-widest">{language === "ID" ? "Tidak ada notifikasi" : "No Notifications"}</p>
-                       </div>
-                     ) : (
-                       notifications.map(n => (
-                         <div 
-                           key={n.id} 
-                           className={`p-4 rounded-2xl border transition-all text-left flex gap-4 ${n.isRead ? "bg-white/5 border-white/5 opacity-60" : "bg-accent/5 border-accent/20 hover:bg-accent/10 hover:-translate-y-0.5"}`}
-                           onClick={() => markAsRead(n.id)}
-                         >
-                            <div className={`p-2 rounded-xl mt-1 shrink-0 ${n.type === "WARNING" ? "bg-amber-500/10 text-amber-500" : "bg-accent/10 text-accent"}`}>
-                               {n.type === "WARNING" ? <AlertCircle size={16}/> : <Info size={16}/>}
-                            </div>
-                            <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-                               <div className="flex justify-between items-start">
-                                  <span className="text-xs font-black tracking-tight leading-none text-foreground uppercase">{n.title}</span>
-                                  <span className="text-[8px] font-bold text-muted-foreground whitespace-nowrap">{new Date(n.createdAt).toLocaleDateString()}</span>
-                               </div>
-                               <p className="text-[11px] leading-relaxed text-muted-foreground line-clamp-3">{n.message}</p>
-                               {!n.isRead && (
-                                 <button className="text-[9px] font-black uppercase tracking-widest text-accent hover:underline mt-1 text-left">
-                                   {language === "ID" ? "Tandai dibaca" : "Mark as read"}
-                                 </button>
-                               )}
-                            </div>
-                         </div>
-                       ))
-                     )}
-                  </div>
-
-                  {unreadCount > 0 && (
-                    <button 
-                      onClick={() => markAsRead(undefined, true)}
-                      className="premium-button py-3 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 group shadow-xl"
-                    >
-                       <Check size={16} className="group-hover:scale-110 transition-transform" />
-                       {language === "ID" ? "Baca Semua" : "Read All"}
-                    </button>
-                  )}
-               </div>
-             )}
+             {showNotifications && renderNotificationPanel()}
           </div>
       </div>
 
@@ -466,6 +555,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         <Link 
           href="/settings"
+          onClick={() => setIsMobileMenuOpen(false)}
           className={`bg-muted/70 p-3 rounded-xl flex items-center gap-3 overflow-hidden transition-all hover:bg-accent/10 active:scale-95 group border border-transparent hover:border-accent/20 ${isSidebarCollapsed ? "justify-center" : ""}`}
         >
           <div className={`p-2 rounded-lg shrink-0 transition-transform group-hover:scale-110 ${currentUser?.role === "ADMIN" ? "bg-accent/10 text-accent" : currentUser?.role === "ARCHIVIST" ? "bg-sky-500/10 text-sky-500" : "bg-primary/10 text-primary"}`}>
@@ -479,29 +569,42 @@ export function Layout({ children }: { children: React.ReactNode }) {
               )}
         </Link>
 
-        <nav className="flex flex-col gap-1 flex-1">
-          {filteredNavItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                  isActive 
-                    ? (theme === "dark" 
-                        ? "bg-primary text-primary-foreground shadow-lg" 
-                        : "bg-accent/10 text-accent shadow-sm ring-1 ring-accent/20") 
-                    : theme === "light"
-                      ? "text-foreground/72 hover:bg-muted/80 hover:text-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                } ${isSidebarCollapsed ? "justify-center" : ""}`}
-              >
-                <Icon size={20} className="shrink-0" />
-                {!isSidebarCollapsed && <span className="font-medium">{item.label}</span>}
-              </Link>
-            );
-          })}
+        <nav className="flex flex-col gap-1 flex-1 overflow-y-auto pr-1 custom-scrollbar min-h-0">
+          {navSections.map((section, sectionIdx) => (
+            <div key={section.key} className="flex flex-col gap-1">
+              {!isSidebarCollapsed ? (
+                <span className={`px-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70 ${sectionIdx > 0 ? "pt-3 pb-1" : "pb-1"}`}>
+                  {section.title}
+                </span>
+              ) : (
+                sectionIdx > 0 && <div className="border-t border-border/60 my-1.5 mx-2" />
+              )}
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    title={isSidebarCollapsed ? item.label : undefined}
+                    className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all ${
+                      isActive 
+                        ? (theme === "dark" 
+                            ? "bg-primary text-primary-foreground shadow-lg" 
+                            : "bg-accent/10 text-accent shadow-sm ring-1 ring-accent/20") 
+                        : theme === "light"
+                          ? "text-foreground/72 hover:bg-muted/80 hover:text-foreground"
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    } ${isSidebarCollapsed ? "justify-center" : ""}`}
+                  >
+                    <Icon size={20} className="shrink-0" />
+                    {!isSidebarCollapsed && <span className="font-medium text-sm truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="mt-auto border-t border-border pt-4 px-2 flex flex-col gap-1 overflow-hidden">
