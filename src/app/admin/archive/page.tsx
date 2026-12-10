@@ -110,6 +110,7 @@ interface DisposalRequest {
 }
 
 interface DossierAttachment {
+  id?: number;
   name: string;
   size: number;
   type: string;
@@ -294,6 +295,7 @@ export default function ArchivePage() {
       period: item.period || "Belum diisi",
       notes: item.notes || "",
       files: (item.attachments || []).map((attachment) => ({
+        id: attachment.id,
         name: attachment.fileName,
         size: attachment.size,
         type: attachment.mimeType,
@@ -552,6 +554,7 @@ export default function ArchivePage() {
   const getSourceAttachments = (source: DossierSource) => {
     if (source.kind === "stored") {
       return source.record.attachments.map((attachment) => ({
+        id: attachment.id,
         name: attachment.fileName,
         size: attachment.size,
         type: attachment.mimeType,
@@ -756,7 +759,8 @@ export default function ArchivePage() {
         title: data.title,
         period: data.period || "Belum diisi",
         notes: data.notes || "",
-        files: (data.attachments || []).map((attachment: { fileName: string; mimeType: string; size: number }) => ({
+        files: (data.attachments || []).map((attachment: { id?: number; fileName: string; mimeType: string; size: number }) => ({
+          id: attachment.id,
           name: attachment.fileName,
           size: attachment.size,
           type: attachment.mimeType,
@@ -1910,9 +1914,21 @@ export default function ArchivePage() {
                                   {attachment.type} · {formatBytes(attachment.size)}
                                 </div>
                               </div>
-                              <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                                PDF
-                              </span>
+                              <div className="flex items-center gap-2">
+                                {attachment.id && (
+                                  <a
+                                    href={`/api/archive/dossiers/attachments/${attachment.id}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-full bg-primary/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-primary transition hover:bg-primary/20"
+                                  >
+                                    Unduh
+                                  </a>
+                                )}
+                                <span className="rounded-full bg-muted px-3 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                                  PDF
+                                </span>
+                              </div>
                             </div>
                           </div>
                         ))}

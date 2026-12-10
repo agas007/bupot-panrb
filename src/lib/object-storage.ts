@@ -41,7 +41,7 @@ const readStorageConfig = (): ObjectStorageConfig | null => {
 
 export const getObjectStorageConfig = () => readStorageConfig();
 
-const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+const hash = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
 
 const hmac = (key: string | Buffer, value: string) =>
   createHmac("sha256", key).update(value).digest();
@@ -52,14 +52,22 @@ const encodePath = (value: string) =>
     .map((part) => encodeURIComponent(part))
     .join("/");
 
+type ObjectStorageRequestOptions = {
+  body?: string | Uint8Array;
+  contentType?: string;
+  timeoutMs?: number;
+};
+
 const getObjectStorageRequest = async (
   method: "HEAD" | "GET" | "PUT" | "DELETE",
   objectKey?: string,
-  body = "",
+  options: ObjectStorageRequestOptions = {},
 ) => {
   const config = readStorageConfig();
   if (!config) return null;
 
+  const body = options.body;
+  const payload = body === undefined ? "" : body;
   const endpoint = new URL(config.endpoint);
   const now = new Date();
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
@@ -69,8 +77,9 @@ const getObjectStorageRequest = async (
   const objectPath = objectKey ? `/${objectKey}` : "";
   const pathname = `${endpoint.pathname.replace(/\/$/, "")}${bucketPath}${objectPath}` || "/";
   const canonicalUri = encodePath(pathname);
-  const payloadHash = hash(body);
-  const contentType = method === "PUT" ? "text/plain; charset=utf-8" : undefined;
+  const payloadHash = hash(payload);
+  const contentType =
+    method === "PUT" ? (options.contentType || "application/octet-stream") : undefined;
   const canonicalHeaderEntries = [
     ["host", host],
     ["x-amz-content-sha256", payloadHash],
@@ -104,6 +113,13 @@ const getObjectStorageRequest = async (
   url.host = host;
   url.pathname = pathname;
 
+  const requestBody: BodyInit | undefined =
+    method === "PUT"
+      ? typeof payload === "string"
+        ? payload
+        : new Uint8Array(payload)
+      : undefined;
+
   const response = await fetch(url, {
     method,
     headers: {
@@ -113,12 +129,73 @@ const getObjectStorageRequest = async (
       ...(contentType ? { "content-type": contentType } : {}),
       Authorization: authorization,
     },
-    body: method === "PUT" ? body : undefined,
+    body: requestBody,
     cache: "no-store",
-    signal: AbortSignal.timeout(5_000),
+    signal: AbortSignal.timeout(options.timeoutMs ?? 5_000),
   });
 
   return { response, bucketName: config.bucketName };
+};
+
+export const putObjectStorageObject = async (params: {
+  objectKey: string;
+  body: Uint8Array;
+  contentType?: string;
+}) => {
+  const result = await getObjectStorageRequest("PUT", params.objectKey, {
+    body: params.body,
+    contentType: params.contentType || "application/octet-stream",
+    timeoutMs: 30_000,
+  });
+
+  if (!result) {
+    throw new Error("Object storage (MinIO) is not configured");
+  }
+
+  if (!result.response.ok) {
+    throw new Error(`MinIO upload failed with status ${result.response.status}`);
+  }
+
+  return {
+    bucketName: result.bucketName,
+    objectKey: params.objectKey,
+  };
+};
+
+export const getObjectStorageObject = async (objectKey: string) => {
+  const result = await getObjectStorageRequest("GET", objectKey, {
+    timeoutMs: 30_000,
+  });
+
+  if (!result) {
+    throw new Error("Object storage (MinIO) is not configured");
+  }
+
+  if (result.response.status === 404) {
+    return null;
+  }
+
+  if (!result.response.ok) {
+    throw new Error(`MinIO download failed with status ${result.response.status}`);
+  }
+
+  return {
+    response: result.response,
+    bucketName: result.bucketName,
+  };
+};
+
+export const deleteObjectStorageObject = async (objectKey: string) => {
+  const result = await getObjectStorageRequest("DELETE", objectKey, {
+    timeoutMs: 10_000,
+  });
+
+  if (!result) return false;
+  if (!result.response.ok && result.response.status !== 404) {
+    throw new Error(`MinIO delete failed with status ${result.response.status}`);
+  }
+
+  return true;
 };
 
 export const checkObjectStorageConnection = async () => {
@@ -141,7 +218,10 @@ export const runObjectStorageSmokeTest = async () => {
   let uploaded = false;
 
   try {
-    const put = await getObjectStorageRequest("PUT", objectKey, expectedBody);
+    const put = await getObjectStorageRequest("PUT", objectKey, {
+      body: expectedBody,
+      contentType: "text/plain; charset=utf-8",
+    });
     if (!put || !put.response.ok) {
       throw new Error(`MinIO upload failed with status ${put?.response.status ?? "unknown"}`);
     }

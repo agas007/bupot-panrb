@@ -1,10 +1,33 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getRequestSessionUser } from "@/lib/session-cookie";
 import { canAccessArchive } from "@/lib/roles";
+import {
+  deleteObjectStorageObject,
+  getObjectStorageConfig,
+  putObjectStorageObject,
+} from "@/lib/object-storage";
 
 export const runtime = "nodejs";
+
+const MAX_ATTACHMENTS_PER_REQUEST = 20;
+const MAX_ATTACHMENT_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB per file
+
+const sanitizeSegment = (value: string, fallback: string) => {
+  const cleaned = value
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || fallback;
+};
+
+const buildAttachmentObjectKey = (dossierIndex: string, fileName: string) => {
+  const safeDossier = sanitizeSegment(dossierIndex, "dossier");
+  const safeFile = sanitizeSegment(fileName, "attachment");
+  return `archive-dossiers/${safeDossier}/${randomUUID()}-${safeFile}`;
+};
 
 const assertAdmin = async (request: NextRequest) => {
   const sessionUser = getRequestSessionUser(request);
@@ -35,7 +58,7 @@ const ensureArchiveDossierTables = async () => {
   return Boolean(tableStatus[0]?.archiveDossierExists && tableStatus[0]?.archiveDossierAttachmentExists);
 };
 
-const toBuffer = async (file: File) => Buffer.from(await file.arrayBuffer());
+const toUint8Array = async (file: File) => new Uint8Array(await file.arrayBuffer());
 
 const selectDossier = {
   id: true,
@@ -59,6 +82,8 @@ const selectDossier = {
       fileName: true,
       mimeType: true,
       size: true,
+      storageKey: true,
+      storageBucket: true,
       createdAt: true,
       uploadedBy: {
         select: {
@@ -129,6 +154,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const uploadedKeys: string[] = [];
+
   try {
     const adminUser = await assertAdmin(request);
     if (!adminUser) {
@@ -141,6 +168,23 @@ export async function POST(request: NextRequest) {
     if (!(await ensureArchiveDossierTables())) {
       return NextResponse.json(
         { error: "Archive storage tables are not available yet" },
+        { status: 503 }
+      );
+    }
+
+    let storageConfig;
+    try {
+      storageConfig = getObjectStorageConfig();
+    } catch (configError) {
+      return NextResponse.json(
+        { error: configError instanceof Error ? configError.message : "Konfigurasi MinIO tidak valid" },
+        { status: 503 }
+      );
+    }
+
+    if (!storageConfig) {
+      return NextResponse.json(
+        { error: "Storage MinIO belum dikonfigurasi pada environment server" },
         { status: 503 }
       );
     }
@@ -160,32 +204,79 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Minimal satu lampiran wajib diupload" }, { status: 400 });
     }
 
-    if (files.length > 20) {
-      return NextResponse.json({ error: "Maksimal 20 lampiran per dosier" }, { status: 400 });
+    if (files.length > MAX_ATTACHMENTS_PER_REQUEST) {
+      return NextResponse.json(
+        { error: `Maksimal ${MAX_ATTACHMENTS_PER_REQUEST} lampiran per dosier` },
+        { status: 400 }
+      );
     }
 
-    const attachments = await Promise.all(
-      files.map(async (file) => ({
-        fileName: file.name,
-        mimeType: file.type || "application/octet-stream",
-        size: file.size,
-        fileData: await toBuffer(file),
-        uploadedById: adminUser.id,
-      }))
-    );
+    for (const file of files) {
+      if (file.size <= 0) {
+        return NextResponse.json(
+          { error: `File "${file.name}" kosong dan tidak dapat diupload` },
+          { status: 400 }
+        );
+      }
+      if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+        return NextResponse.json(
+          { error: `Ukuran file "${file.name}" melebihi batas 25 MB` },
+          { status: 400 }
+        );
+      }
+    }
 
-    let dossier;
+    let targetDossierIndex = dossierIndex;
 
     if (isAppendMode) {
       const existing = await prisma.archiveDossier.findUnique({
         where: { id: dossierId },
-        select: { id: true },
+        select: { id: true, dossierIndex: true },
       });
 
       if (!existing) {
         return NextResponse.json({ error: "Dosier tidak ditemukan" }, { status: 404 });
       }
 
+      targetDossierIndex = existing.dossierIndex;
+    } else {
+      if (!dossierIndex) {
+        return NextResponse.json({ error: "Indeks dosier wajib diisi" }, { status: 400 });
+      }
+
+      if (!title) {
+        return NextResponse.json({ error: "Judul dosier wajib diisi" }, { status: 400 });
+      }
+    }
+
+    const attachments = await Promise.all(
+      files.map(async (file) => {
+        const mimeType = file.type || "application/octet-stream";
+        const storageKey = buildAttachmentObjectKey(targetDossierIndex, file.name);
+        const body = await toUint8Array(file);
+
+        const uploaded = await putObjectStorageObject({
+          objectKey: storageKey,
+          body,
+          contentType: mimeType,
+        });
+
+        uploadedKeys.push(uploaded.objectKey);
+
+        return {
+          fileName: file.name,
+          mimeType,
+          size: file.size,
+          storageKey: uploaded.objectKey,
+          storageBucket: uploaded.bucketName,
+          uploadedById: adminUser.id,
+        };
+      })
+    );
+
+    let dossier;
+
+    if (isAppendMode) {
       dossier = await prisma.archiveDossier.update({
         where: { id: dossierId },
         data: {
@@ -199,14 +290,6 @@ export async function POST(request: NextRequest) {
         select: selectDossier,
       });
     } else {
-      if (!dossierIndex) {
-        return NextResponse.json({ error: "Indeks dosier wajib diisi" }, { status: 400 });
-      }
-
-      if (!title) {
-        return NextResponse.json({ error: "Judul dosier wajib diisi" }, { status: 400 });
-      }
-
       dossier = await prisma.archiveDossier.create({
         data: {
           dossierIndex,
@@ -225,6 +308,10 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(dossier, { status: 201 });
   } catch (error) {
+    if (uploadedKeys.length > 0) {
+      await Promise.allSettled(uploadedKeys.map((key) => deleteObjectStorageObject(key)));
+    }
+
     console.error("Archive dossier create error:", error);
 
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

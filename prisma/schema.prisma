@@ -321,7 +321,8 @@ model ArchiveDossierAttachment {
   fileName       String
   mimeType       String
   size           Int
-  fileData       Bytes
+  storageKey     String
+  storageBucket  String?
   uploadedById   Int?
   uploadedBy     Colleague? @relation("ArchiveDossierAttachmentUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
 
@@ -329,6 +330,7 @@ model ArchiveDossierAttachment {
 
   @@index([dossierId])
   @@index([createdAt])
+  @@index([storageKey])
 }
 
 model BpuRecipient {
