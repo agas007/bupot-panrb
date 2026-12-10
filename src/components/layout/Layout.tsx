@@ -62,7 +62,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { language, setLanguage, t } = useLanguage();
   const [mounted, setMounted] = useState(false);
   const [showAnnouncement, setShowAnnouncement] = useState(false);
-  const [announcementTab, setAnnouncementTab] = useState<"v1.5.0" | "v1.4.0">("v1.5.0");
+  const [announcementTab, setAnnouncementTab] = useState<"v1.6.0" | "v1.5.0">("v1.6.0");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [currentUser, setCurrentUser] = useState<Colleague | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -73,7 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const unreadCount = notifications.filter(n => !n.isRead).length;
 
-  const MODAL_VERSION = "1.5.0";
+  const MODAL_VERSION = "1.6.0";
 
   const fetchNotifications = useCallback(async () => {
     if (!currentUser) return;
@@ -533,7 +533,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="container min-w-0 max-w-full">{children}</div>
       </main>
 
-      {/* Modern Announcement Modal v1.5.0 */}
+      {/* Modern Announcement Modal v1.6.0 */}
       {showAnnouncement && mounted && (
          <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-9999 flex items-center justify-center p-4">
             <div className="glass-card bg-slate-900/95! border-white/10! w-full max-w-2xl p-8 flex flex-col gap-6 shadow-2xl animate-in zoom-in duration-300">
@@ -543,16 +543,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         <Sparkles size={32} />
                      </div>
                      <div className="flex flex-col gap-1">
-                        <h2 className="text-2xl font-black uppercase tracking-tight text-white">Rilis v1.5.0 Stabil</h2>
-                        <span className="text-accent text-[10px] font-bold uppercase tracking-[0.2em]">Archive module, export, and shell polish</span>
+                        <h2 className="text-2xl font-black uppercase tracking-tight text-white">Rilis v1.6.0 Stabil</h2>
+                        <span className="text-accent text-[10px] font-bold uppercase tracking-[0.2em]">Ekspor XML BPU Coretax (PPh 22, 23 & 4(2)) + Master Rekanan</span>
                      </div>
                   </div>
                   <button onClick={() => setShowAnnouncement(false)} className="p-2 hover:bg-white/10 rounded-full transition-all text-white/40 hover:text-white"><X size={24}/></button>
                </div>
 
                <div className="flex gap-2 bg-white/5 p-1 rounded-xl">
-                  <button onClick={() => setAnnouncementTab("v1.5.0")} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${announcementTab === "v1.5.0" ? "bg-accent text-white shadow-lg shadow-accent/20" : "text-white/40"}`}>LATEST v1.5.0</button>
-                  <button onClick={() => setAnnouncementTab("v1.4.0")} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${announcementTab === "v1.4.0" ? "bg-white/20 text-white" : "text-white/40"}`}>PREVIOUS v1.4.0</button>
+                  <button onClick={() => setAnnouncementTab("v1.6.0")} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${announcementTab === "v1.6.0" ? "bg-accent text-white shadow-lg shadow-accent/20" : "text-white/40"}`}>LATEST v1.6.0</button>
+                  <button onClick={() => setAnnouncementTab("v1.5.0")} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${announcementTab === "v1.5.0" ? "bg-white/20 text-white" : "text-white/40"}`}>PREVIOUS v1.5.0</button>
                </div>
 
                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.25em] text-white/30">
@@ -560,7 +560,56 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <span>Sesudah</span>
                </div>
 
-               {announcementTab === "v1.5.0" ? (
+               {announcementTab === "v1.6.0" ? (
+                 <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/10">
+                       <div className="p-6 md:p-7">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-white/35">Sebelum</p>
+                          <h3 className="mt-2 text-lg font-black text-white">Non-21 belum bisa ekspor XML</h3>
+                          <ul className="mt-4 space-y-3 text-sm leading-relaxed text-white/65">
+                             <li className="flex gap-3">
+                                <span className="text-white/25">•</span>
+                                <span>PPh 22, 23, dan Final 4(2) masih harus input manual satu per satu di Coretax.</span>
+                             </li>
+                             <li className="flex gap-3">
+                                <span className="text-white/25">•</span>
+                                <span>Belum ada Master Rekanan untuk menyimpan NPWP/NIK vendor.</span>
+                             </li>
+                             <li className="flex gap-3">
+                                <span className="text-white/25">•</span>
+                                <span>Nama rekanan dari SPANExt masih sering menyisakan tanda strip (-) di belakang.</span>
+                             </li>
+                          </ul>
+                       </div>
+
+                       <div className="p-6 md:p-7 bg-accent/10">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-accent/80">Sesudah</p>
+                          <h3 className="mt-2 text-lg font-black text-white">Ekspor Bulk XML BPU Coretax</h3>
+                          <ul className="mt-4 space-y-3 text-sm leading-relaxed text-white/80">
+                             <li className="flex gap-3">
+                                <span className="text-accent">•</span>
+                                <span>Ekspor XML &lt;BpuBulk&gt; satuan maupun bulk untuk PPh 22, 23, & 4(2) dengan referensi DJP.</span>
+                             </li>
+                             <li className="flex gap-3">
+                                <span className="text-accent">•</span>
+                                <span>Master Rekanan BPU menyimpan NPWP agar transaksi berikutnya siap ekspor otomatis.</span>
+                             </li>
+                             <li className="flex gap-3">
+                                <span className="text-accent">•</span>
+                                <span>Kelola BPU menyatu di modal Selesaikan + nama rekanan otomatis bersih dari strip.</span>
+                             </li>
+                          </ul>
+                       </div>
+                    </div>
+
+                    <div className="border-t border-white/10 px-6 py-4 flex flex-wrap gap-2 bg-black/10">
+                       <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">BpuBulk XML</span>
+                       <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">PPh 22 / 23 / 4(2)</span>
+                       <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">Master Rekanan</span>
+                       <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">v1.6.0 Release</span>
+                    </div>
+                 </div>
+               ) : (
                  <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/5">
                     <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/10">
                        <div className="p-6 md:p-7">
@@ -607,55 +656,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">PDF/CSV export</span>
                        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">Sidebar polish</span>
                        <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">Main branch release</span>
-                    </div>
-                 </div>
-               ) : (
-                 <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/10">
-                       <div className="p-6 md:p-7">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-white/35">Sebelum</p>
-                          <h3 className="mt-2 text-lg font-black text-white">Workflow lebih tersebar</h3>
-                          <ul className="mt-4 space-y-3 text-sm leading-relaxed text-white/65">
-                             <li className="flex gap-3">
-                                <span className="text-white/25">•</span>
-                                <span>Rekonsiliasi masih terasa manual dan belum fokus ke satu alur jelas.</span>
-                             </li>
-                             <li className="flex gap-3">
-                                <span className="text-white/25">•</span>
-                                <span>PPh 21 belum terkonsolidasi penuh di satu ruang kerja.</span>
-                             </li>
-                             <li className="flex gap-3">
-                                <span className="text-white/25">•</span>
-                                <span>API docs, notifikasi, dan audit session belum secepat sekarang buat dicek.</span>
-                             </li>
-                          </ul>
-                       </div>
-
-                       <div className="p-6 md:p-7 bg-white/5">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-accent/80">Sesudah</p>
-                          <h3 className="mt-2 text-lg font-black text-white">Lebih gampang dipantau</h3>
-                          <ul className="mt-4 space-y-3 text-sm leading-relaxed text-white/80">
-                             <li className="flex gap-3">
-                                <span className="text-accent">•</span>
-                                <span>Rekonsiliasi jadi lebih rapi untuk banding, koreksi, dan tutup selisih.</span>
-                             </li>
-                             <li className="flex gap-3">
-                                <span className="text-accent">•</span>
-                                <span>Workspace PPh 21 lebih terkonsolidasi dan mudah dipakai tim.</span>
-                             </li>
-                             <li className="flex gap-3">
-                                <span className="text-accent">•</span>
-                                <span>API docs interaktif, notifikasi in-app, dan audit activity lebih responsif.</span>
-                             </li>
-                          </ul>
-                       </div>
-                    </div>
-
-                    <div className="border-t border-white/10 px-6 py-4 flex flex-wrap gap-2 bg-black/10">
-                       <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">Rekonsiliasi</span>
-                       <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">Workspace PPh 21</span>
-                       <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">API docs</span>
-                       <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">Notifikasi & audit</span>
                     </div>
                  </div>
                )}
