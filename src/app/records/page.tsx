@@ -184,8 +184,29 @@ function RecordsPageContent() {
   const [updateForm, setUpdateForm] = useState<{ docLink: string, notes: string, status: "COMPLETED" | "ISSUES" }>({ docLink: "", notes: "", status: "COMPLETED" });
   const [showImportOptions, setShowImportOptions] = useState(false);
   const [showExportOptions, setShowExportOptions] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const importDropdownRef = useRef<HTMLDivElement>(null);
   const exportDropdownRef = useRef<HTMLDivElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string, type: "success" | "error" = "success") => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ message, type });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -207,14 +228,31 @@ function RecordsPageContent() {
         setShowExportOptions(false);
         return;
       }
-      const hasOpenModal =
-        isUpdateModalOpen ||
-        isDetailModalOpen ||
-        isPph21EditorOpen ||
-        isMonitoringImportOpen ||
-        isPayrollImportOpen ||
-        isPph21ExcelPickerOpen;
-      if (!hasOpenModal && selectedIds.size > 0) {
+      if (isPph21ExcelPickerOpen) {
+        setIsPph21ExcelPickerOpen(false);
+        return;
+      }
+      if (isMonitoringImportOpen) {
+        setIsMonitoringImportOpen(false);
+        return;
+      }
+      if (isPayrollImportOpen) {
+        setIsPayrollImportOpen(false);
+        return;
+      }
+      if (isPph21EditorOpen) {
+        setIsPph21EditorOpen(false);
+        return;
+      }
+      if (isUpdateModalOpen) {
+        setIsUpdateModalOpen(false);
+        return;
+      }
+      if (isDetailModalOpen) {
+        setIsDetailModalOpen(false);
+        return;
+      }
+      if (selectedIds.size > 0) {
         setSelectedIds(new Set());
       }
     };
@@ -433,9 +471,13 @@ function RecordsPageContent() {
       if (res.ok) {
         fetchData();
         setIsUpdateModalOpen(false);
+        showToast(language === "ID" ? "Status berhasil diperbarui" : "Status updated successfully");
+      } else {
+        showToast(language === "ID" ? "Gagal memperbarui status" : "Failed to update status", "error");
       }
     } catch (err) {
       console.error(err);
+      showToast(language === "ID" ? "Terjadi kesalahan saat menyimpan" : "Error saving update", "error");
     }
   };
 
@@ -449,9 +491,15 @@ function RecordsPageContent() {
         },
         body: JSON.stringify({ id, status }),
       });
-      if (res.ok) fetchData();
+      if (res.ok) {
+        fetchData();
+        showToast(language === "ID" ? "Status berhasil diubah" : "Status updated");
+      } else {
+        showToast(language === "ID" ? "Gagal mengubah status" : "Failed to update status", "error");
+      }
     } catch (err) {
       console.error(err);
+      showToast(language === "ID" ? "Terjadi kesalahan saat mengubah status" : "Error updating status", "error");
     }
   };
 
@@ -465,14 +513,21 @@ function RecordsPageContent() {
         },
         body: JSON.stringify({ id, assigneeId: assigneeId === 0 ? null : assigneeId }),
       });
-      if (res.ok) fetchData();
+      if (res.ok) {
+        fetchData();
+        showToast(language === "ID" ? "Penugasan berhasil diperbarui" : "Assignment updated");
+      } else {
+        showToast(language === "ID" ? "Gagal memperbarui penugasan" : "Failed to update assignment", "error");
+      }
     } catch (err) {
       console.error(err);
+      showToast(language === "ID" ? "Terjadi kesalahan saat menugaskan" : "Error updating assignment", "error");
     }
   };
 
   const handleBulkAssign = async (assigneeId: number | null) => {
     if (selectedIds.size === 0) return;
+    const count = selectedIds.size;
     try {
       const res = await fetch("/api/records", {
         method: "PATCH",
@@ -488,9 +543,17 @@ function RecordsPageContent() {
       if (res.ok) {
         fetchData();
         setSelectedIds(new Set());
+        showToast(
+          language === "ID"
+            ? `${count} baris berhasil ditugaskan`
+            : `${count} records assigned`,
+        );
+      } else {
+        showToast(language === "ID" ? "Gagal menugaskan baris terpilih" : "Failed to assign selected records", "error");
       }
     } catch (err) {
       console.error(err);
+      showToast(language === "ID" ? "Terjadi kesalahan saat penugasan massal" : "Error during bulk assignment", "error");
     }
   };
 
@@ -1240,7 +1303,7 @@ function RecordsPageContent() {
     <div className="flex min-w-0 max-w-full flex-col gap-8 pb-10">
       {isPph21ExcelPickerOpen && (
         <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4">
-          <div className="glass-card w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-white/10 bg-background/95 p-6 shadow-2xl animate-in fade-in zoom-in duration-200">
+          <div className="glass-card w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-background/95 p-6 shadow-2xl animate-in fade-in zoom-in duration-200">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-xl font-black">Export Excel PPh 21</h2>
@@ -2597,7 +2660,7 @@ function RecordsPageContent() {
         </div>
       )}
 
-      <div className="glass-card min-w-0 max-w-full overflow-hidden transition-all duration-500 shadow-xl border-white/5">
+      <div className="glass-card min-w-0 max-w-full overflow-hidden transition-all duration-500 shadow-xl border-border">
         <div className="max-w-full overflow-x-auto overscroll-x-contain">
           <table className="premium-table min-w-[1500px]">
             <thead>
@@ -2703,6 +2766,20 @@ function RecordsPageContent() {
           </div>
         )}
       </div>
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-6 right-6 z-210 max-w-sm rounded-2xl border px-4 py-3 text-xs font-bold shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-4 flex items-center gap-2.5 ${
+            toast.type === "error"
+              ? "border-rose-500/35 bg-card/95 text-rose-600 dark:text-rose-400"
+              : "border-emerald-500/35 bg-card/95 text-emerald-600 dark:text-emerald-400"
+          }`}
+        >
+          {toast.type === "error" ? <AlertCircle size={16} className="shrink-0" /> : <CheckCircle2 size={16} className="shrink-0" />}
+          <span>{toast.message}</span>
+        </div>
+      )}
       {bpuExportError && (
         <div className="fixed bottom-6 right-6 z-120 max-w-md rounded-2xl border border-rose-500/35 bg-card/95 backdrop-blur-md p-4 text-sm text-foreground shadow-2xl flex items-start gap-3">
           <AlertCircle size={18} className="shrink-0 mt-0.5 text-rose-500" />

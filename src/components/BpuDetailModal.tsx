@@ -121,6 +121,17 @@ export default function BpuDetailModal({
   const [lines, setLines] = useState<BpuLineForm[]>([]);
 
   useEffect(() => {
+    if (!isOpen || embedded) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, embedded, onClose]);
+
+  useEffect(() => {
     if (!isOpen || !record) return;
     let cancelled = false;
 
@@ -695,7 +706,7 @@ export default function BpuDetailModal({
 
   return (
     <div className="fixed inset-0 z-110 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-      <div className="glass-card w-full max-w-5xl max-h-[92vh] overflow-y-auto p-6 md:p-8 shadow-2xl border-white/10">
+      <div className="glass-card w-full max-w-5xl max-h-[92vh] overflow-y-auto p-6 md:p-8 shadow-2xl border-border">
         {content}
       </div>
     </div>
