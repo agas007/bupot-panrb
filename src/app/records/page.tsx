@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { 
   Search, Filter, ChevronDown, Calendar, 
   Clock, ArrowUpDown, Check, 
@@ -123,9 +124,10 @@ const sortPph21RecordsForExport = <T extends { sp2dDate?: string | null; sp2dNum
   });
 };
 
-export default function RecordsPage() {
+function RecordsPageContent() {
   const { language, t } = useLanguage();
   const { user, getAuthHeaders } = useAuth();
+  const searchParams = useSearchParams();
   
   const [records, setRecords] = useState<SPMRecord[]>([]);
   const [totalRecords, setTotalRecords] = useState(0);
@@ -134,12 +136,17 @@ export default function RecordsPage() {
   const [isLoading, setIsLoading] = useState(true);
   
   // Filtering & Sorting states
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [accountFilter, setAccountFilter] = useState("all");
-  const [assigneeFilter, setAssigneeFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") || "");
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get("q") || "");
+  const [accountFilter, setAccountFilter] = useState(() => searchParams.get("account") || "all");
+  const [assigneeFilter, setAssigneeFilter] = useState(() => searchParams.get("assignee") || "all");
   const [sp2dMonthFilter, setSp2dMonthFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const statusParam = searchParams.get("status");
+    return statusParam === "PENDING" || statusParam === "COMPLETED" || statusParam === "ISSUES"
+      ? statusParam
+      : "all";
+  });
   const [pph21ProcessFilter, setPph21ProcessFilter] = useState<"all" | "PENDING" | "DATA_ENTERED" | "COMPLETED" | "ISSUES">("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -177,6 +184,31 @@ export default function RecordsPage() {
   const [updateForm, setUpdateForm] = useState<{ docLink: string, notes: string, status: "COMPLETED" | "ISSUES" }>({ docLink: "", notes: "", status: "COMPLETED" });
   const [showImportOptions, setShowImportOptions] = useState(false);
   const [showExportOptions, setShowExportOptions] = useState(false);
+  const importDropdownRef = useRef<HTMLDivElement>(null);
+  const exportDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (showImportOptions && importDropdownRef.current && !importDropdownRef.current.contains(target)) {
+        setShowImportOptions(false);
+      }
+      if (showExportOptions && exportDropdownRef.current && !exportDropdownRef.current.contains(target)) {
+        setShowExportOptions(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (showImportOptions) setShowImportOptions(false);
+      if (showExportOptions) setShowExportOptions(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showImportOptions, showExportOptions]);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const pph21RowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const pph21ImportInputRef = useRef<HTMLInputElement | null>(null);
@@ -1741,19 +1773,22 @@ export default function RecordsPage() {
             <p className="text-muted-foreground">{t.worksheet.subtitle}</p>
           </div>
           
-          <div className="flex items-center gap-3">
-             <div className="relative">
+          <div className="flex flex-wrap items-center gap-3">
+             <div ref={importDropdownRef} className="relative">
                <button
                  type="button"
-                 onClick={() => setShowImportOptions((current) => !current)}
-                 className={`glass-card px-5 py-2.5 flex items-center gap-3 text-sm font-bold transition-all shadow-lg border-accent/20 group active:scale-95 ${showImportOptions ? "bg-accent text-white" : "hover:bg-white/10 text-accent"}`}
+                 onClick={() => {
+                   setShowExportOptions(false);
+                   setShowImportOptions((current) => !current);
+                 }}
+                 className={`glass-card px-5 py-2.5 flex items-center gap-3 text-sm font-bold transition-all shadow-lg border-accent/20 group active:scale-95 cursor-pointer ${showImportOptions ? "bg-accent text-white" : "hover:bg-muted/70 text-accent"}`}
                >
                   <Upload size={18} className="group-hover:translate-y-0.5 transition-transform" />
                   Import
                   <ChevronDown size={14} className={`transition-transform ${showImportOptions ? "rotate-180" : ""}`} />
                </button>
                {showImportOptions && (
-                 <div className="absolute right-0 top-full mt-2 w-72 glass-card p-2 z-100 shadow-2xl animate-in fade-in slide-in-from-top-2 flex flex-col gap-1 border-white/5">
+                 <div className="absolute right-0 top-full mt-2 w-72 glass-card bg-card/95! p-2 z-100 shadow-2xl animate-in fade-in slide-in-from-top-2 flex flex-col gap-1 border border-border">
                    <button
                      type="button"
                      onClick={() => {
@@ -1817,24 +1852,29 @@ export default function RecordsPage() {
                }}
              />
              <button 
+               type="button"
                onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-               className={`glass-card px-5 py-2.5 flex items-center gap-3 text-sm font-bold transition-all shadow-lg border-accent/20 group active:scale-95 ${showAdvancedFilters ? "bg-accent text-white" : "hover:bg-white/10 text-accent"}`}
+               className={`glass-card px-5 py-2.5 flex items-center gap-3 text-sm font-bold transition-all shadow-lg border-accent/20 group active:scale-95 cursor-pointer ${showAdvancedFilters ? "bg-accent text-white" : "hover:bg-muted/70 text-accent"}`}
              >
                 <CalendarRange size={18} />
                 {language === "ID" ? "Filter Lanjutan" : "Advanced Filters"}
              </button>
 
-             <div className="relative">
+             <div ref={exportDropdownRef} className="relative">
                <button 
-                 onClick={() => setShowExportOptions(!showExportOptions)}
-                 className="glass-card px-5 py-2.5 flex items-center gap-3 text-sm font-bold hover:bg-white/10 transition-all shadow-lg border-emerald-500/20 text-emerald-500 group active:scale-95"
+                 type="button"
+                 onClick={() => {
+                   setShowImportOptions(false);
+                   setShowExportOptions(!showExportOptions);
+                 }}
+                 className={`glass-card px-5 py-2.5 flex items-center gap-3 text-sm font-bold transition-all shadow-lg border-emerald-500/20 group active:scale-95 cursor-pointer ${showExportOptions ? "bg-emerald-600 text-white" : "hover:bg-muted/70 text-emerald-600 dark:text-emerald-400"}`}
                >
                   <Download size={18} className="group-hover:translate-y-0.5 transition-transform" />
                   {language === "ID" ? "Ekspor" : "Export"}
                   <ChevronDown size={14} className={`transition-transform ${showExportOptions ? "rotate-180" : ""}`} />
                </button>
                {showExportOptions && (
-                 <div className="absolute right-0 top-full mt-2 w-48 glass-card p-2 z-100 shadow-2xl animate-in fade-in slide-in-from-top-2 flex flex-col gap-1 border-white/5">
+                 <div className="absolute right-0 top-full mt-2 w-52 glass-card bg-card/95! p-2 z-100 shadow-2xl animate-in fade-in slide-in-from-top-2 flex flex-col gap-1 border border-border">
                     <button
                       onClick={() => { openPph21ExcelPicker(); setShowExportOptions(false); }}
                       className="flex items-center gap-3 w-full p-3 rounded-xl hover:bg-cyan-500/10 transition-colors text-left group disabled:opacity-50 disabled:cursor-not-allowed"
@@ -2239,11 +2279,107 @@ export default function RecordsPage() {
           <div className="relative"><FileText className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} /><select className="bg-muted border-none rounded-xl pl-10 pr-10 py-2.5 text-sm appearance-none outline-none focus:ring-2 focus:ring-accent/20 cursor-pointer transition-all min-w-[160px]" value={pph21ProcessFilter} onChange={(e) => setPph21ProcessFilter(e.target.value as typeof pph21ProcessFilter)}><option value="all">Semua PPh 21 Process</option><option value="PENDING">{getPph21ProcessLabel("PENDING")}</option><option value="DATA_ENTERED">{getPph21ProcessLabel("DATA_ENTERED")}</option><option value="COMPLETED">{getPph21ProcessLabel("COMPLETED")}</option><option value="ISSUES">{getPph21ProcessLabel("ISSUES")}</option></select><ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={16} /></div>
           
           {(searchQuery || accountFilter !== "all" || assigneeFilter !== "all" || sp2dMonthFilter !== "all" || statusFilter !== "all" || pph21ProcessFilter !== "all" || startDate || endDate) && (
-            <button onClick={resetFilters} className="p-2.5 bg-rose-500/10 text-rose-500 rounded-xl hover:bg-rose-500/20 transition-all" title="Reset semua filter">
+            <button onClick={resetFilters} className="p-2.5 bg-rose-500/10 text-rose-500 rounded-xl hover:bg-rose-500/20 transition-all cursor-pointer" title="Reset semua filter">
               <RefreshCw size={18} />
             </button>
           )}
         </div>
+
+        {/* Active Filter Chips */}
+        {(searchQuery || accountFilter !== "all" || assigneeFilter !== "all" || sp2dMonthFilter !== "all" || statusFilter !== "all" || pph21ProcessFilter !== "all" || startDate || endDate) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mr-1">
+              {language === "ID" ? "Filter Aktif:" : "Active Filters:"}
+            </span>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 text-accent border border-accent/25 text-xs font-bold hover:bg-accent/20 transition-colors cursor-pointer"
+              >
+                <span>{language === "ID" ? "Cari" : "Search"}: &ldquo;{searchQuery}&rdquo;</span>
+                <X size={12} />
+              </button>
+            )}
+            {accountFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setAccountFilter("all")}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 text-accent border border-accent/25 text-xs font-bold hover:bg-accent/20 transition-colors cursor-pointer"
+              >
+                <span>Akun: {accountFilter}</span>
+                <X size={12} />
+              </button>
+            )}
+            {assigneeFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setAssigneeFilter("all")}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 text-accent border border-accent/25 text-xs font-bold hover:bg-accent/20 transition-colors cursor-pointer"
+              >
+                <span>
+                  {language === "ID" ? "Rekan" : "Assignee"}:{" "}
+                  {assigneeFilter === "unassigned"
+                    ? t.worksheet.unassigned
+                    : colleagues.find((c: Colleague) => String(c.id) === String(assigneeFilter))?.name || assigneeFilter}
+                </span>
+                <X size={12} />
+              </button>
+            )}
+            {sp2dMonthFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setSp2dMonthFilter("all")}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 text-accent border border-accent/25 text-xs font-bold hover:bg-accent/20 transition-colors cursor-pointer"
+              >
+                <span>SP2D: {sp2dMonthFilter}</span>
+                <X size={12} />
+              </button>
+            )}
+            {statusFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter("all")}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 text-xs font-bold hover:bg-amber-500/20 transition-colors cursor-pointer"
+              >
+                <span>
+                  Status:{" "}
+                  {statusFilter === "COMPLETED"
+                    ? t.worksheet.completed
+                    : statusFilter === "ISSUES"
+                      ? t.worksheet.issues
+                      : t.worksheet.pending}
+                </span>
+                <X size={12} />
+              </button>
+            )}
+            {pph21ProcessFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setPph21ProcessFilter("all")}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 text-accent border border-accent/25 text-xs font-bold hover:bg-accent/20 transition-colors cursor-pointer"
+              >
+                <span>PPh 21: {getPph21ProcessLabel(pph21ProcessFilter)}</span>
+                <X size={12} />
+              </button>
+            )}
+            {(startDate || endDate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDate("");
+                  setEndDate("");
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 text-accent border border-accent/25 text-xs font-bold hover:bg-accent/20 transition-colors cursor-pointer"
+              >
+                <span>
+                  {language === "ID" ? "Tanggal" : "Date"}: {startDate || "..."} – {endDate || "..."}
+                </span>
+                <X size={12} />
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Advanced Search Panel (Date Range) */}
         {showAdvancedFilters && (
@@ -2546,5 +2682,13 @@ export default function RecordsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function RecordsPage() {
+  return (
+    <Suspense fallback={<div className="p-8 opacity-60 text-sm font-medium">Memuat lembar kerja...</div>}>
+      <RecordsPageContent />
+    </Suspense>
   );
 }

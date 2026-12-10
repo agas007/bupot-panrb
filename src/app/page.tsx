@@ -247,7 +247,7 @@ export default function Dashboard() {
           </div>
         </Link>
 
-        <Link href="/records?status=DONE" className="glass-card metric-card group hover:border-emerald-500 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer">
+        <Link href="/records?status=COMPLETED" className="glass-card metric-card group hover:border-emerald-500 hover:-translate-y-0.5 transition-all duration-300 cursor-pointer">
           <div className="flex justify-between items-start">
             <span className="metric-label">{t.dashboard.progress}</span>
             <ClipboardCheck className="text-muted-foreground group-hover:text-emerald-500 transition-colors" size={20} />
