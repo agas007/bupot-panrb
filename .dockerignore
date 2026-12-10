@@ -1,7 +1,14 @@
 .git
+.github
 .next
+.vscode
+.DS_Store
 node_modules
 npm-debug.log
 Dockerfile
-docker-compose.yml
+docker-compose*.yml
 .env*.local
+graphify-out
+test
+prisma/dev.db*
+*.md

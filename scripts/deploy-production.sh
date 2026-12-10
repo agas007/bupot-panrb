@@ -14,7 +14,8 @@ if [[ ! "$RELEASE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ ]]; then
 fi
 
 compose() {
-  BUPOT_IMAGE="$IMAGE_NAME" BUPOT_IMAGE_TAG="$1" \
+  DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 COMPOSE_BAKE=false \
+    BUPOT_IMAGE="$IMAGE_NAME" BUPOT_IMAGE_TAG="$1" \
     docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" "${@:2}"
 }
 
