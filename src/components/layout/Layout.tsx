@@ -328,7 +328,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return <MigrationLandingPage />;
   }
 
-  type NavSection = "operational" | "master" | "admin";
+  type NavSection = "operational" | "master" | "admin" | "account";
   type NavItem = {
     href: string;
     label: string;
@@ -348,8 +348,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/logs", label: t.nav.log_aktivitas, icon: History, minRole: "ADMIN", section: "admin" },
     { href: "/admin", label: t.nav.panel_admin, icon: Settings, minRole: "ADMIN", section: "admin" },
     { href: "/admin/storage", label: t.nav.storage_minio, icon: Database, minRole: "ADMIN", section: "admin" },
-    { href: "/api-docs", label: t.nav.dokumentasi_api, icon: FileText, section: "admin" },
-    { href: "/settings", label: t.nav.pengaturan, icon: Settings2, minRole: "USER", section: "admin" },
+    { href: "/api-docs", label: t.nav.dokumentasi_api, icon: FileText, section: "account" },
+    { href: "/settings", label: t.nav.pengaturan, icon: Settings2, minRole: "USER", section: "account" },
   ];
 
   const filteredNavItems = allNavItems.filter(item => {
@@ -374,6 +374,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
       key: "admin",
       title: language === "ID" ? "Sistem & Admin" : "System & Admin",
       items: filteredNavItems.filter(item => item.section === "admin"),
+    },
+    {
+      key: "account",
+      title: language === "ID" ? "Akun & Referensi" : "Account & Docs",
+      items: filteredNavItems.filter(item => item.section === "account"),
     },
   ];
 
