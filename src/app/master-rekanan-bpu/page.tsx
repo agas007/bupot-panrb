@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Building2, Loader2, Plus, Search, Trash2, Save } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Building2, CheckCircle2, Download, FileSpreadsheet, Loader2, Plus, Save, Search, Trash2, Upload } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { BPU_TAX_OBJECTS } from "@/lib/bpu";
 
@@ -12,6 +12,37 @@ type BpuRecipientRow = {
   tkuId: string | null;
   defaultTaxObjectCode: string | null;
   _count?: { withholdings: number };
+};
+
+type TemplateSummary = {
+  vendorCount: number;
+  transactionCount: number;
+};
+
+type ImportRowPreview = {
+  rowNumber: number;
+  vendorName: string;
+  rawNpwp: string;
+  rawNikNitku: string;
+  npwp: string;
+  tkuId: string | null;
+  status: "VALID" | "INVALID" | "SKIPPED" | "DUPLICATE";
+  message?: string;
+  matchingTransactionCount?: number;
+};
+
+type ImportReport = {
+  fileName: string;
+  totalRows: number;
+  validCount: number;
+  invalidCount: number;
+  skippedCount: number;
+  duplicateCount: number;
+  matchedTransactionCount: number;
+  savedVendorCount: number;
+  updatedTransactionCount: number;
+  previewOnly: boolean;
+  rows: ImportRowPreview[];
 };
 
 export default function MasterRekananBpuPage() {
@@ -27,6 +58,28 @@ export default function MasterRekananBpuPage() {
   const [newName, setNewName] = useState("");
   const [newTkuId, setNewTkuId] = useState("");
   const [newCode, setNewCode] = useState("24-104-65");
+
+  const [templateSummary, setTemplateSummary] = useState<TemplateSummary | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<"xlsx" | "csv" | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importReport, setImportReport] = useState<ImportReport | null>(null);
+  const [importSuccess, setImportSuccess] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadTemplateSummary = useCallback(async () => {
+    try {
+      const res = await fetch("/api/bpu/recipients/template?summary=1", { headers: getAuthHeaders() });
+      if (!res.ok) return;
+      const data = await res.json();
+      setTemplateSummary({
+        vendorCount: Number(data.vendorCount || 0),
+        transactionCount: Number(data.transactionCount || 0),
+      });
+    } catch {
+      // Ignore summary fetch error on initial load
+    }
+  }, [getAuthHeaders]);
 
   const loadRows = useCallback(async (search = "") => {
     setLoading(true);
@@ -47,8 +100,81 @@ export default function MasterRekananBpuPage() {
   }, [getAuthHeaders]);
 
   useEffect(() => {
-    if (!authLoading) void loadRows();
-  }, [authLoading, loadRows]);
+    if (!authLoading) {
+      void loadRows();
+      void loadTemplateSummary();
+    }
+  }, [authLoading, loadRows, loadTemplateSummary]);
+
+  const handleExportTemplate = async (format: "xlsx" | "csv") => {
+    setExportingFormat(format);
+    setError("");
+    try {
+      const res = await fetch(`/api/bpu/recipients/template?format=${format}`, {
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal mengekspor template NPWP");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `Template_NPWP_Rekanan_PPh22_23.${format}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengekspor template NPWP");
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
+  const runImportRequest = async (file: File, previewOnly: boolean) => {
+    setImportBusy(true);
+    setError("");
+    setImportSuccess("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(
+        `/api/bpu/recipients/import${previewOnly ? "?preview=true" : ""}`,
+        {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: formData,
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal memproses file template NPWP");
+      setImportReport(data);
+      if (!previewOnly) {
+        setImportSuccess(
+          `${data.savedVendorCount} rekanan disimpan ke Master Rekanan dan ${data.updatedTransactionCount} transaksi PPh 22 & 23 yang kosong berhasil diperbarui.`,
+        );
+        setSelectedFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        await Promise.all([loadRows(query), loadTemplateSummary()]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal memproses file template NPWP");
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const handleSelectFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null;
+    setSelectedFile(file);
+    setImportReport(null);
+    setImportSuccess("");
+    if (file) {
+      await runImportRequest(file, true);
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,9 +269,151 @@ export default function MasterRekananBpuPage() {
         </div>
       )}
 
+      {importSuccess && (
+        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 font-medium flex items-center gap-2">
+          <CheckCircle2 size={16} className="shrink-0" />
+          <span>{importSuccess}</span>
+        </div>
+      )}
+
+      <section className="glass-card p-5 flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+              <FileSpreadsheet size={20} />
+            </div>
+            <div>
+              <h2 className="text-base font-bold">Export & Upload Template NPWP Rekanan (PPh 22 & 23)</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Unduh daftar unik vendor/CV dari transaksi PPh 22 & 23 yang NPWP-nya masih kosong (nama 100% sama persis dengan Bupot), isi NPWP 15/16 digit, lalu unggah kembali untuk menyimpan ke Master Rekanan dan mengisi transaksi yang masih kosong secara otomatis.
+              </p>
+              {templateSummary && (
+                <p className="text-xs font-semibold text-accent mt-1.5">
+                  Saat ini: {templateSummary.vendorCount} vendor/CV unik ({templateSummary.transactionCount} transaksi PPh 22 & 23) belum memiliki NPWP.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleExportTemplate("xlsx")}
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 text-xs font-bold flex items-center gap-1.5"
+            >
+              {exportingFormat === "xlsx" ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+              Export Excel (.xlsx)
+            </button>
+            <button
+              type="button"
+              disabled={exportingFormat !== null}
+              onClick={() => void handleExportTemplate("csv")}
+              className="px-3.5 py-2 rounded-xl bg-muted hover:bg-muted/80 text-xs font-bold flex items-center gap-1.5"
+            >
+              {exportingFormat === "csv" ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+              Export CSV
+            </button>
+            <label className="premium-button px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer">
+              {importBusy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+              Upload Template
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={(e) => void handleSelectFile(e)}
+                className="hidden"
+                disabled={importBusy}
+              />
+            </label>
+          </div>
+        </div>
+
+        {importReport && (
+          <div className="border-t border-border pt-4 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <span className="px-2.5 py-1 rounded-lg bg-muted">File: {importReport.fileName}</span>
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600">
+                  Valid: {importReport.validCount}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-500">
+                  Tidak Valid: {importReport.invalidCount}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600">
+                  Dilewati (kosong): {importReport.skippedCount}
+                </span>
+                {importReport.duplicateCount > 0 && (
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600">
+                    Duplikat: {importReport.duplicateCount}
+                  </span>
+                )}
+                <span className="px-2.5 py-1 rounded-lg bg-accent/10 text-accent">
+                  Transaksi PPh 22 & 23 cocok: {importReport.matchedTransactionCount}
+                </span>
+              </div>
+
+              {importReport.previewOnly && selectedFile && (
+                <button
+                  type="button"
+                  disabled={importBusy || importReport.validCount === 0}
+                  onClick={() => void runImportRequest(selectedFile, false)}
+                  className="premium-button px-4 py-2 text-xs flex items-center gap-1.5 disabled:opacity-40"
+                >
+                  {importBusy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+                  Simpan & Auto-Backfill ({importReport.validCount} vendor)
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-72 overflow-auto rounded-xl border border-border">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted/60 text-muted-foreground uppercase">
+                  <tr>
+                    <th className="px-3 py-2">Baris</th>
+                    <th className="px-3 py-2">Nama Rekanan (Bupot)</th>
+                    <th className="px-3 py-2">NPWP</th>
+                    <th className="px-3 py-2 text-right">Transaksi Kosong</th>
+                    <th className="px-3 py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {importReport.rows.map((row) => (
+                    <tr key={`${row.rowNumber}-${row.vendorName}`}>
+                      <td className="px-3 py-2 font-mono">{row.rowNumber}</td>
+                      <td className="px-3 py-2 font-medium">{row.vendorName || "-"}</td>
+                      <td className="px-3 py-2 font-mono">{row.npwp || row.rawNpwp || "-"}</td>
+                      <td className="px-3 py-2 text-right font-mono">
+                        {row.matchingTransactionCount ?? 0}
+                      </td>
+                      <td className="px-3 py-2">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded-md font-bold ${
+                            row.status === "VALID"
+                              ? "bg-emerald-500/10 text-emerald-600"
+                              : row.status === "INVALID"
+                                ? "bg-rose-500/10 text-rose-500"
+                                : "bg-amber-500/10 text-amber-600"
+                          }`}
+                        >
+                          {row.status}
+                        </span>
+                        {row.message && (
+                          <span className="ml-2 text-muted-foreground">{row.message}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </section>
+
       <form onSubmit={handleCreate} className="glass-card p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
         <div>
-          <label className="text-xs font-bold uppercase text-muted-foreground">NPWP / NIK (16 digit)</label>
+          <label className="text-xs font-bold uppercase text-muted-foreground">NPWP / NIK (15/16 digit)</label>
           <input
             value={newTin}
             onChange={(e) => {

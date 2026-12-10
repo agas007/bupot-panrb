@@ -306,8 +306,8 @@ export function normalizeBpuLines(
     const sp2dNumber = String(line.sp2dNumber ?? defaultDocNumber).trim();
     const govTreasurerOpt = String(line.govTreasurerOpt || (sp2dNumber ? "Direct" : "N/A")).trim() || "N/A";
 
-    if (tin && !/^\d{16}$/.test(tin)) {
-      throw new Error(`NPWP/NIK baris ${rowNum} harus 16 digit.`);
+    if (tin && !/^\d{15,16}$/.test(tin)) {
+      throw new Error(`NPWP/NIK baris ${rowNum} harus 15 atau 16 digit.`);
     }
     if (!name) {
       throw new Error(`Nama rekanan baris ${rowNum} wajib diisi.`);

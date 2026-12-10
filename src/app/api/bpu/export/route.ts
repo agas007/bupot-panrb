@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
             })
           : [];
 
-        if (masterMatches.length !== 1 || !/^\d{16}$/.test(masterMatches[0].tin)) {
+        if (masterMatches.length !== 1 || !/^\d{15,16}$/.test(masterMatches[0].tin)) {
           throw new Error(
             `Rincian NPWP rekanan untuk ${record.sp2dNumber} (${recipientName || "tanpa nama"}) belum lengkap. Lengkapi rincian atau simpan NPWP di Master Rekanan BPU terlebih dahulu.`,
           );

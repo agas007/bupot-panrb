@@ -41,8 +41,8 @@ export async function POST(req: NextRequest) {
     const tkuId = normalizeRecipientTkuId(body.tkuId, tin);
     const defaultTaxObjectCode = String(body.defaultTaxObjectCode || "").trim() || null;
 
-    if (!/^\d{16}$/.test(tin)) {
-      return NextResponse.json({ error: "NPWP/NIK rekanan harus 16 digit." }, { status: 400 });
+    if (!/^\d{15,16}$/.test(tin)) {
+      return NextResponse.json({ error: "NPWP/NIK rekanan harus 15 atau 16 digit." }, { status: 400 });
     }
     if (!name) {
       return NextResponse.json({ error: "Nama rekanan wajib diisi." }, { status: 400 });
@@ -89,8 +89,8 @@ export async function PATCH(req: NextRequest) {
         ? String(body.defaultTaxObjectCode || "").trim() || null
         : existing.defaultTaxObjectCode;
 
-    if (!/^\d{16}$/.test(tin)) {
-      return NextResponse.json({ error: "NPWP/NIK rekanan harus 16 digit." }, { status: 400 });
+    if (!/^\d{15,16}$/.test(tin)) {
+      return NextResponse.json({ error: "NPWP/NIK rekanan harus 15 atau 16 digit." }, { status: 400 });
     }
     if (!name) {
       return NextResponse.json({ error: "Nama rekanan wajib diisi." }, { status: 400 });
