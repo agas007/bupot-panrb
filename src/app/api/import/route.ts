@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { parseExcel, mergeExcelData, type PotonganRow, type SPP_SPM_SP2D_Row } from "@/lib/excel";
+import { parseExcel, mergeExcelData, normalizeRecipientName, type PotonganRow, type SPP_SPM_SP2D_Row } from "@/lib/excel";
 import { prisma } from "@/lib/prisma";
 import { applyRateLimit } from "@/lib/rate-limit";
 import { getRequestSessionUser } from "@/lib/session-cookie";
@@ -147,7 +147,7 @@ const normalizeImportRecord = (record: ImportRecordPayload) => ({
   sp2dNumber: record.sp2dNumber ?? null,
   sp2dDate: record.sp2dDate ? new Date(record.sp2dDate) : null,
   description: record.description ?? null,
-  recipient: record.recipient ?? null,
+  recipient: record.recipient ? normalizeRecipientName(record.recipient) || null : null,
   totalValue: record.totalValue ?? null,
 });
 

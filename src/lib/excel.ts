@@ -361,6 +361,13 @@ export const parseExcel = (input: Buffer | ArrayBuffer | string) => {
   });
 };
 
+export function normalizeRecipientName(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .replace(/[\s-]+$/g, "")
+    .trim();
+}
+
 export const mergeExcelData = (
   potonganData: PotonganRow[],
   sppData: SPP_SPM_SP2D_Row[]
@@ -390,7 +397,7 @@ export const mergeExcelData = (
       sp2dNumber: potongan["No.SP2D/NTPN"] || "",
       sp2dDate: safeDateID(potongan["Tgl. SP2D"]),
       description: potongan["Uraian SPM"] || "",
-      recipient: potongan["Atas Nama"] || "",
+      recipient: normalizeRecipientName(potongan["Atas Nama"]),
       totalValue,
     };
   }).filter((item): item is NonNullable<typeof item> => item !== null);

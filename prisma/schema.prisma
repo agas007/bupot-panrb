@@ -21,6 +21,7 @@ model Colleague {
   notifications           Notification[]
   reconciliationPeriods   TaxReconciliationPeriod[] @relation("ReconciliationCreatedBy")
   pph21Exports            Pph21Export[]             @relation("Pph21ExportedBy")
+  bpuExports              BpuExport[]               @relation("BpuExportedBy")
   archivedRecords         ArchivedRecord[]          @relation("ArchivedBy")
   archiveAccessLogs       ArchiveAccessLog[]        @relation("AccessedBy")
   disposalRequestsCreated DisposalApproval[]        @relation("RequestedBy")
@@ -69,6 +70,7 @@ model SPMRecord {
   importDate DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
   pph21Batch Pph21Batch?
+  bpuBatch   BpuBatch?
 
   // Archive tracking
   archiveStatus  String     @default("ACTIVE") // ACTIVE, INACTIVE, ARCHIVED, DISPOSED
@@ -327,4 +329,77 @@ model ArchiveDossierAttachment {
 
   @@index([dossierId])
   @@index([createdAt])
+}
+
+model BpuRecipient {
+  id                   Int              @id @default(autoincrement())
+  tin                  String           @unique
+  name                 String
+  tkuId                String?
+  defaultTaxObjectCode String?
+  withholdings         BpuWithholding[]
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@index([name])
+}
+
+model BpuBatch {
+  id              Int              @id @default(autoincrement())
+  recordId        Int              @unique
+  record          SPMRecord        @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  withholdingDate DateTime?
+  status          String           @default("PENDING")
+  issueNotes      String?
+  withholdings    BpuWithholding[]
+  exportItems     BpuExportItem[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([status])
+}
+
+model BpuWithholding {
+  id              Int          @id @default(autoincrement())
+  batchId         Int
+  batch           BpuBatch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  recipientId     Int
+  recipient       BpuRecipient @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  recipientName   String
+  recipientTkuId  String
+  taxCertificate  String       @default("N/A")
+  taxObjectCode   String
+  taxBase         Float
+  rate            Float
+  calculatedTax   Float
+  document        String       @default("PaymentProof")
+  documentNumber  String
+  documentDate    DateTime
+  govTreasurerOpt String       @default("Direct")
+  sp2dNumber      String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([batchId])
+  @@index([recipientId])
+}
+
+model BpuExport {
+  id           Int             @id @default(autoincrement())
+  fileName     String
+  exportedById Int?
+  exportedBy   Colleague?      @relation("BpuExportedBy", fields: [exportedById], references: [id], onDelete: SetNull)
+  items        BpuExportItem[]
+  createdAt    DateTime        @default(now())
+}
+
+model BpuExportItem {
+  id       Int       @id @default(autoincrement())
+  exportId Int
+  export   BpuExport @relation(fields: [exportId], references: [id], onDelete: Cascade)
+  batchId  Int
+  batch    BpuBatch  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([exportId, batchId])
+  @@index([batchId])
 }

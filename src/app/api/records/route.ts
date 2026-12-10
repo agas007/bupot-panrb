@@ -123,6 +123,7 @@ export async function GET(req: NextRequest) {
             assigneeId: true, completionDate: true, docLink: true, notes: true, importDate: true, updatedAt: true,
             assignee: { select: { id: true, username: true, name: true, role: true, createdAt: true } },
             pph21Batch: { select: { id: true, status: true, issueNotes: true } },
+            bpuBatch: { select: { id: true, status: true, issueNotes: true } },
           },
           orderBy,
           skip: (page - 1) * pageSize,

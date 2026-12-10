@@ -29,7 +29,8 @@ import {
   Scale,
   Archive,
   ReceiptText,
-  Database
+  Database,
+  Building2
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { clearSession, readSession, touchSession, SESSION_MAX_AGE_MS, getSessionUser } from "@/lib/auth-session";
@@ -303,6 +304,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/", label: t.nav.beranda, icon: LayoutDashboard, minRole: "USER" },
     { href: "/records", label: t.nav.lembar_kerja, icon: FileSpreadsheet, minRole: "USER" },
     { href: "/master-penerima-pph21", label: t.nav.master_penerima_pph21, icon: ReceiptText, minRole: "USER" },
+    { href: "/master-rekanan-bpu", label: language === "ID" ? "Master Rekanan BPU" : "BPU Vendors", icon: Building2, minRole: "USER" },
     { href: "/reconciliation", label: t.nav.rekonsiliasi_spt, icon: Scale, minRole: "USER" },
     { href: "/colleagues", label: t.nav.daftar_rekan, icon: Users, minRole: "ADMIN" },
     { href: "/logs", label: t.nav.log_aktivitas, icon: History, minRole: "ADMIN" },

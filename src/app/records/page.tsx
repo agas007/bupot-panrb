@@ -14,6 +14,8 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useAuth } from "@/hooks/useAuth";
 import { getTaxAccountLabel } from "@/lib/tax-codes";
 import { buildPph21ExportFileName, findPph21Recipient, PPH21_TAX_OBJECT_LABELS, PPH21_TAX_OBJECTS } from "@/lib/pph21";
+import { buildBpuExportFileName, isBpuAccountCode } from "@/lib/bpu";
+import BpuDetailModal from "@/components/BpuDetailModal";
 import { SPMRecord, Colleague } from "@/types";
 import { TableSkeletonRows } from "@/components/TableSkeleton";
 import * as XLSX from 'xlsx';
@@ -159,6 +161,8 @@ export default function RecordsPage() {
   const [isPph21Saving, setIsPph21Saving] = useState(false);
   const [isPph21XmlDownloading, setIsPph21XmlDownloading] = useState(false);
   const [isPph21XmlExporting, setIsPph21XmlExporting] = useState(false);
+  const [isBpuXmlExporting, setIsBpuXmlExporting] = useState(false);
+  const [bpuExportError, setBpuExportError] = useState("");
   const [isImportingXml, setIsImportingXml] = useState(false);
   const [isMonitoringImportOpen, setIsMonitoringImportOpen] = useState(false);
   const [isMonitoringImporting, setIsMonitoringImporting] = useState(false);
@@ -678,6 +682,26 @@ export default function RecordsPage() {
     return Array.from(selectedIds).filter((id) => records.find((record) => record.id === id)?.accountCode === "411121");
   }, [records, selectedIds]);
 
+  const selectedBpuIds = useMemo(() => {
+    return Array.from(selectedIds).filter((id) => {
+      const rec = records.find((record) => record.id === id);
+      return rec ? isBpuAccountCode(rec.accountCode) : false;
+    });
+  }, [records, selectedIds]);
+
+  const selectedBpuRecords = useMemo(() => {
+    const selectedIdSet = new Set(selectedBpuIds);
+    return sortPph21RecordsForExport(
+      records
+        .filter((record) => selectedIdSet.has(record.id))
+        .map((record) => ({
+          ...record,
+          sp2dDate: record.sp2dDate ?? null,
+          sp2dNumber: record.sp2dNumber ?? null,
+        })),
+    );
+  }, [records, selectedBpuIds]);
+
   const selectedPph21Records = useMemo(() => {
     const selectedIdSet = new Set(selectedPph21Ids);
     const selectedRecordsForExport = records
@@ -1107,6 +1131,53 @@ export default function RecordsPage() {
     }
   };
 
+  const exportSelectedBpuXml = async () => {
+    if (selectedBpuIds.length === 0) return;
+    setIsBpuXmlExporting(true);
+    setBpuExportError("");
+    try {
+      const res = await fetch("/api/bpu/export", {
+        method: "POST",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ recordIds: selectedBpuIds }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Gagal mengekspor XML BPU");
+      }
+
+      const blob = await res.blob();
+      const fallbackFileName = buildBpuExportFileName(
+        selectedBpuRecords.map((record) => ({
+          spmNumber: record.spmNumber,
+          sp2dNumber: record.sp2dNumber,
+          accountCode: record.accountCode,
+        })),
+        user?.name || "petugas",
+      );
+      const fileName = res.headers.get("X-Export-Filename") || fallbackFileName;
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      setSelectedIds(new Set());
+      fetchData();
+    } catch (error) {
+      setBpuExportError(error instanceof Error ? error.message : "Gagal mengekspor XML BPU");
+    } finally {
+      setIsBpuXmlExporting(false);
+    }
+  };
+
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-8 pb-10">
       {isPph21ExcelPickerOpen && (
@@ -1452,6 +1523,17 @@ export default function RecordsPage() {
                   )}
                 </div>
               )}
+              {selectedRecord && isBpuAccountCode(selectedRecord.accountCode) && (
+                <BpuDetailModal
+                  embedded
+                  isOpen={isUpdateModalOpen}
+                  record={selectedRecord}
+                  authHeaders={getAuthHeaders()}
+                  exporterName={user?.name || "petugas"}
+                  onClose={() => setIsUpdateModalOpen(false)}
+                  onSaved={() => fetchData()}
+                />
+              )}
               <div className="flex flex-col gap-1.5">
                 <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Status Penugasan</label>
                 <div className="flex gap-2">
@@ -1635,6 +1717,16 @@ export default function RecordsPage() {
                 >
                   {isPph21XmlExporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                   Export XML {selectedPph21Ids.length > 0 ? `(${selectedPph21Ids.length})` : ""}
+                </button>
+                <button
+                  type="button"
+                  onClick={exportSelectedBpuXml}
+                  disabled={selectedBpuIds.length === 0 || isBpuXmlExporting || isLoading}
+                  className="inline-flex items-center gap-2 rounded-full border border-sky-400/20 bg-sky-400/10 px-4 py-2.5 text-[11px] md:text-xs font-bold text-sky-300 transition-all hover:bg-sky-400/15 disabled:cursor-not-allowed disabled:opacity-40"
+                  title={selectedBpuIds.length > 0 ? "Export XML BPU (PPh 22/23/4(2)) untuk record terpilih" : "Pilih minimal satu SP2D PPh 22, 23, atau 4(2)"}
+                >
+                  {isBpuXmlExporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                  Export XML BPU {selectedBpuIds.length > 0 ? `(${selectedBpuIds.length})` : ""}
                 </button>
               </div>
               <button onClick={() => setSelectedIds(new Set())} className="text-white/40 hover:text-rose-400 p-2 transition-colors"><X size={20} /></button>
@@ -2351,7 +2443,7 @@ export default function RecordsPage() {
                 <SortHeader label={t.worksheet.deadline} sortKey="deadline" />
                 <SortHeader label={t.worksheet.assignee} sortKey="assignee" />
                 <th className="text-center font-semibold text-xs uppercase tracking-widest p-4">{t.worksheet.status}</th>
-                <th className="text-center font-semibold text-xs uppercase tracking-widest p-4">PPh 21 Process</th>
+                <th className="text-center font-semibold text-xs uppercase tracking-widest p-4">Proses Bupot / XML</th>
                 <th className="text-center font-semibold text-xs uppercase tracking-widest p-4">{t.worksheet.action}</th>
               </tr>
             </thead>
@@ -2396,6 +2488,18 @@ export default function RecordsPage() {
                               Kelola rincian
                             </button>
                           </div>
+                        ) : isBpuAccountCode(record.accountCode) ? (
+                          <div className="flex flex-col items-center gap-2">
+                            <span className={`badge ${getPph21BadgeClass(record.bpuBatch?.status)}`}>{getPph21StatusLabel(record.bpuBatch?.status)}</span>
+                            <button
+                              type="button"
+                              onClick={() => openUpdateModal(record)}
+                              className="text-[10px] font-black uppercase text-accent hover:underline"
+                              title="Kelola rincian BPU (PPh 22/23/4(2)) & Export XML"
+                            >
+                              Kelola BPU
+                            </button>
+                          </div>
                         ) : <span className="text-muted-foreground">—</span>}
                       </td>
                       <td className="text-center">
@@ -2429,6 +2533,18 @@ export default function RecordsPage() {
           </div>
         )}
       </div>
+      {bpuExportError && (
+        <div className="fixed bottom-6 right-6 z-120 max-w-md rounded-2xl border border-rose-500/30 bg-slate-950/95 p-4 text-sm text-rose-300 shadow-2xl flex items-start gap-3">
+          <AlertCircle size={18} className="shrink-0 mt-0.5 text-rose-400" />
+          <div className="flex-1">
+            <div className="font-bold text-rose-200">Ekspor XML BPU Gagal</div>
+            <div className="text-xs mt-1 leading-relaxed">{bpuExportError}</div>
+          </div>
+          <button type="button" onClick={() => setBpuExportError("")} className="text-white/40 hover:text-white">
+            <X size={16} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

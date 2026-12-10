@@ -39,6 +39,11 @@ export interface SPMRecord {
     status: "PENDING" | "DATA_ENTERED" | "COMPLETED" | "ISSUES";
     issueNotes?: string | null;
   } | null;
+  bpuBatch?: {
+    id: number;
+    status: "PENDING" | "DATA_ENTERED" | "COMPLETED" | "ISSUES";
+    issueNotes?: string | null;
+  } | null;
 }
 
 export interface AuditLog {
