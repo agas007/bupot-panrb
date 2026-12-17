@@ -1,4 +1,5 @@
 import { formatDateOnly, getDatePartsInTimezone } from "./pph21.ts";
+import { normalizeRecipientName } from "./excel.ts";
 
 export const BPU_ACCOUNT_CODES = ["411122", "411124", "411128"] as const;
 export type BpuAccountCode = typeof BPU_ACCOUNT_CODES[number];
@@ -294,7 +295,7 @@ export function normalizeBpuLines(
   return lines.map((line, index) => {
     const rowNum = index + 1;
     const tin = normalizeTin(line.tin);
-    const name = String(line.name || "").trim();
+    const name = normalizeRecipientName(line.name);
     const recipientTkuId = normalizeRecipientTkuId(line.recipientTkuId, tin);
     const taxCertificate = String(line.taxCertificate || "N/A").trim() || "N/A";
     const taxObjectCode = String(line.taxObjectCode || "").trim();

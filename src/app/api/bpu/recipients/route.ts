@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getPph21User } from "@/lib/pph21-auth";
 import { normalizeRecipientTkuId, normalizeTin } from "@/lib/bpu";
+import { normalizeRecipientName } from "@/lib/excel";
 
 export const runtime = "nodejs";
 
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
     if (!user) return NextResponse.json({ error: "Authentication required" }, { status: 403 });
     const body = await req.json();
     const tin = normalizeTin(body.tin);
-    const name = String(body.name || "").trim();
+    const name = normalizeRecipientName(body.name);
     const tkuId = normalizeRecipientTkuId(body.tkuId, tin);
     const defaultTaxObjectCode = String(body.defaultTaxObjectCode || "").trim() || null;
 
@@ -82,7 +83,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const tin = body.tin !== undefined ? normalizeTin(body.tin) : existing.tin;
-    const name = body.name !== undefined ? String(body.name || "").trim() : existing.name;
+    const name = body.name !== undefined ? normalizeRecipientName(body.name) : existing.name;
     const tkuId = body.tkuId !== undefined ? normalizeRecipientTkuId(body.tkuId, tin) : existing.tkuId;
     const defaultTaxObjectCode =
       body.defaultTaxObjectCode !== undefined
