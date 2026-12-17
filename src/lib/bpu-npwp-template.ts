@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { normalizeRecipientName } from "./excel.ts";
 
 export const BPU_MISSING_NPWP_ACCOUNT_CODES = ["411122", "411124"] as const;
 
@@ -30,7 +31,7 @@ export type ValidatedVendorNpwpRow = ParsedVendorNpwpRow & {
  * Preserves dots, commas, and abbreviations; only trims outer whitespace.
  */
 export function normalizeVendorMatchKey(name: unknown): string {
-  return String(name ?? "").trim().toLowerCase();
+  return normalizeRecipientName(name).toLowerCase();
 }
 
 /**
@@ -103,7 +104,7 @@ export function deduplicateMissingNpwpVendors(
   const byKey = new Map<string, { vendorName: string; taxTypes: Set<string>; count: number }>();
 
   for (const record of records) {
-    const trimmed = String(record.recipient ?? "").trim();
+    const trimmed = normalizeRecipientName(record.recipient);
     if (!trimmed) continue;
 
     const key = normalizeVendorMatchKey(trimmed);

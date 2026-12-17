@@ -11,10 +11,10 @@ import {
 } from "../src/lib/bpu-npwp-template.ts";
 import { normalizeBpuLines } from "../src/lib/bpu.ts";
 
-test("deduplicates missing NPWP vendors while preserving exact punctuation", () => {
+test("deduplicates missing NPWP vendors while preserving exact punctuation and stripping trailing hyphens", () => {
   const vendors = deduplicateMissingNpwpVendors([
-    { recipient: "CV. Maju Jaya, Tbk", accountCode: "411122" },
-    { recipient: "CV. Maju Jaya, Tbk ", accountCode: "411124" },
+    { recipient: "CV. Maju Jaya, Tbk-", accountCode: "411122" },
+    { recipient: "CV. Maju Jaya, Tbk - ", accountCode: "411124" },
     { recipient: "CV Maju Jaya Tbk", accountCode: "411122" },
     { recipient: "   ", accountCode: "411124" },
     { recipient: null, accountCode: "411122" },

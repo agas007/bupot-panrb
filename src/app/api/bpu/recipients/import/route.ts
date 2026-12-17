@@ -15,6 +15,7 @@ import {
   parseVendorNpwpSpreadsheet,
   validateVendorNpwpRows,
 } from "@/lib/bpu-npwp-template";
+import { normalizeRecipientName } from "@/lib/excel";
 
 export const runtime = "nodejs";
 
@@ -180,7 +181,7 @@ export async function POST(req: NextRequest) {
                 data: {
                   batchId: savedBatch.id,
                   recipientId: recipient.id,
-                  recipientName: record.recipient?.trim() || row.vendorName,
+                  recipientName: normalizeRecipientName(record.recipient) || normalizeRecipientName(row.vendorName),
                   recipientTkuId,
                   taxCertificate: "N/A",
                   taxObjectCode,
