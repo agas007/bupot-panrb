@@ -178,6 +178,7 @@ function RecordsPageContent() {
   const [isPph21ExcelExporting, setIsPph21ExcelExporting] = useState(false);
   const [isPph21ExcelPickerOpen, setIsPph21ExcelPickerOpen] = useState(false);
   const [selectedPph21ExcelMonths, setSelectedPph21ExcelMonths] = useState<string[]>([]);
+  const [pph21ExcelError, setPph21ExcelError] = useState("");
   const [pph21SaveError, setPph21SaveError] = useState("");
   const [pph21WithholdingDate, setPph21WithholdingDate] = useState("");
   const [pph21Lines, setPph21Lines] = useState<Pph21Line[]>([createPph21Line()]);
@@ -683,16 +684,19 @@ function RecordsPageContent() {
   const openPph21ExcelPicker = () => {
     const initialMonths = sp2dMonthFilter === "all" ? sp2dMonthOptions.map((option) => option.value) : [sp2dMonthFilter];
     setSelectedPph21ExcelMonths(initialMonths);
+    setPph21ExcelError("");
     setIsPph21ExcelPickerOpen(true);
   };
 
   const togglePph21ExcelMonth = (month: string) => {
+    setPph21ExcelError("");
     setSelectedPph21ExcelMonths((current) =>
       current.includes(month) ? current.filter((item) => item !== month) : [...current, month],
     );
   };
 
   const toggleAllPph21ExcelMonths = () => {
+    setPph21ExcelError("");
     setSelectedPph21ExcelMonths((current) => (
       current.length === sp2dMonthOptions.length ? [] : sp2dMonthOptions.map((option) => option.value)
     ));
@@ -710,6 +714,7 @@ function RecordsPageContent() {
       return;
     }
 
+    setPph21ExcelError("");
     setIsPph21ExcelExporting(true);
     try {
       const res = await fetch("/api/records/pph21/export", {
@@ -749,8 +754,12 @@ function RecordsPageContent() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      setIsPph21ExcelPickerOpen(false);
+      showToast(language === "ID" ? "Excel PPh 21 berhasil diunduh" : "PPh 21 Excel downloaded");
     } catch (error) {
-      console.error(error);
+      const message = error instanceof Error ? error.message : "Gagal mengekspor Excel PPh 21";
+      setPph21ExcelError(message);
+      showToast(message, "error");
     } finally {
       setIsPph21ExcelExporting(false);
     }
@@ -1368,6 +1377,13 @@ function RecordsPageContent() {
               })}
             </div>
 
+            {pph21ExcelError && (
+              <div className="mt-4 flex items-center gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-semibold text-rose-500">
+                <AlertCircle size={15} className="shrink-0" />
+                <span>{pph21ExcelError}</span>
+              </div>
+            )}
+
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-xs text-muted-foreground">
                 Export akan mengikuti filter lain yang sedang aktif di layar.
@@ -1385,7 +1401,6 @@ function RecordsPageContent() {
                   disabled={isPph21ExcelExporting || selectedPph21ExcelMonths.length === 0}
                   onClick={() => {
                     void exportPph21ToExcel();
-                    setIsPph21ExcelPickerOpen(false);
                   }}
                   className="rounded-xl bg-accent px-4 py-2 text-sm font-black text-accent-foreground transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                 >

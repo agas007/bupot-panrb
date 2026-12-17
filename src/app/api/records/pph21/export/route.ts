@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/prisma";
-import { canManagePph21, getPph21User } from "@/lib/pph21-auth";
+import { getPph21User } from "@/lib/pph21-auth";
 import { formatDateOnly, PPH21_ACCOUNT_CODE, PPH21_TAX_OBJECT_LABELS } from "@/lib/pph21";
 import { getJakartaDateRange, getJakartaMonthRange } from "@/lib/jakarta-date-range";
 
@@ -177,10 +177,6 @@ export async function POST(req: NextRequest) {
     const incompleteRows: Array<Record<string, string | number>> = [];
 
     for (const record of records) {
-      if (!canManagePph21(user, record)) {
-        return NextResponse.json({ error: `Tidak berhak mengekspor ${record.spmNumber}.` }, { status: 403 });
-      }
-
       const batch = record.pph21Batch;
       const withholdings = batch?.withholdings || [];
       const totalTax = withholdings.reduce((sum, line) => sum + line.calculatedTax, 0);
